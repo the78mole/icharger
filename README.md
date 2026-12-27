@@ -98,6 +98,7 @@ Without the feature `hid`, the library contains only the simulated charger.
 - Only one connection to a charger can be open at a time. To stop a charger that
   another program uses, call `icharger.force_stop()`. Programs that do not use
   this library, such as DataExplorer, do not know this lock. Close them first.
+  On Windows and macOS, the lock only works among programs of the same user.
 
 The charger checks the connected battery itself after the start. So ask
 `status()` whether the program really runs.

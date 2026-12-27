@@ -674,6 +674,27 @@ fn a_change_that_was_not_stored_is_dropped() {
     assert_eq!(charger.program(0).unwrap().charge_current, 2.0);
 }
 
+/// The connection is lost between the change and the order to store it.
+///
+/// @relation(CHG-003, SAF-002, scope=function)
+#[test]
+fn a_new_connection_does_not_see_changes_that_were_not_stored() {
+    let (simulated, mut charger) = faulty(|charger, packet| {
+        if request(&packet) == ORDER_TO_SAVE {
+            charger.set_connected(false);
+        }
+        Some(packet)
+    });
+    let change = ProgramChange {
+        charge_current: Some(5.0),
+        ..ProgramChange::default()
+    };
+    assert!(matches!(charger.change_program(0, &change), Err(Error::Usb(_))));
+    simulated.set_connected(true);
+    let mut again = Charger::new(simulated.clone(), Access::Control).unwrap();
+    assert_eq!(again.program(0).unwrap().charge_current, 2.0);
+}
+
 /// @relation(CHG-003, scope=function)
 #[test]
 fn a_change_counts_if_only_the_answer_was_lost() {

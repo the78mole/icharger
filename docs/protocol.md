@@ -32,7 +32,8 @@ The bytes after the length are left over from earlier packets (X12).
 Every program on the computer that has opened the charger gets all answers, and
 a packet does not tell which request it answers. So only one program should talk
 to the charger at a time. This library locks it: on Linux the device itself,
-elsewhere a file in the folder for temporary files. Other programs do not know
+elsewhere a file in the folder for temporary files, which only works among
+programs of the same user. Other programs do not know
 that lock.
 
 ## Data types

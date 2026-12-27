@@ -289,9 +289,11 @@ impl State {
         self.control[range.clone()].copy_from_slice(values);
         if range.contains(&1) {
             let slot = usize::from(self.control[1]);
-            // An order to save keeps the changes, every other one selects anew.
-            if !(range.contains(&4) && self.control[4] == control::SAVE_PROGRAM) {
-                self.working = self.stored.get(slot).ok_or(ILLEGAL_ADDRESS)?.clone();
+            // Changes stay if the same program is selected again. Whether a real
+            // charger does that is unknown, but this is the more dangerous case.
+            let stored = self.stored.get(slot).ok_or(ILLEGAL_ADDRESS)?;
+            if slot != self.selected {
+                self.working = stored.clone();
             }
             self.selected = slot;
         }

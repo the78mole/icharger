@@ -361,7 +361,7 @@ impl Charger {
             let stored = self.store(slot, &after.differences(&before));
             // Loading it again shows what is really stored. After an error, it
             // also drops changes that were not stored.
-            let found = self.reload(slot);
+            let found = self.read_slot(slot);
             if !matches!(&found, Ok(found) if *found == after) {
                 stored?;
                 found?;
@@ -381,15 +381,6 @@ impl Charger {
             control::SLOT,
             vec![slot.into(), CHANNEL, control::UNLOCK, control::SAVE_PROGRAM],
         )
-    }
-
-    /// Selects another program in between, because the charger might keep
-    /// unsaved changes if the same one is selected again.
-    fn reload(&mut self, slot: u8) -> Result<ProgramData> {
-        if let Some(other) = self.slots()?.into_iter().find(|other| *other != slot) {
-            self.write(control::SLOT, vec![other.into()])?;
-        }
-        self.read_slot(slot)
     }
 
     /// Starts a program with a battery. The charger then checks the battery
@@ -494,21 +485,34 @@ impl Charger {
         )
     }
 
+    /// The program as it is stored.
     fn read_slot(&mut self, slot: u8) -> Result<ProgramData> {
-        if !self.slots()?.contains(&slot) {
+        let slots = self.slots()?;
+        if !slots.contains(&slot) {
             return Err(Error::EmptySlot(slot));
+        }
+        // The charger might keep changes that were not stored if the same
+        // program is selected again. So select another one in between.
+        if self.selected()? == slot.into() {
+            if let Some(other) = slots.into_iter().find(|other| *other != slot) {
+                self.write(control::SLOT, vec![other.into()])?;
+            }
         }
         self.write(control::SLOT, vec![slot.into()])?;
         let registers = self.read(Area::Holding, program::BASE, program::COUNT)?;
         // Somebody else may have selected another program while this one was
         // read, for example a program that ignores the lock.
-        let selected = self.read(Area::Holding, control::SLOT, 1)?[0];
+        let selected = self.selected()?;
         if selected != slot.into() {
             return Err(Error::Protocol(format!(
                 "the charger switched from slot {slot} to {selected} while it was read"
             )));
         }
         Ok(ProgramData::new(registers))
+    }
+
+    fn selected(&mut self) -> Result<u16> {
+        Ok(self.read(Area::Holding, control::SLOT, 1)?[0])
     }
 
     fn known_ratings(&self) -> Result<Ratings> {

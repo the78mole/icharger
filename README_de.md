@@ -100,7 +100,8 @@ Ohne das Feature `hid` enthält die Bibliothek nur das simulierte Ladegerät.
 - Zu einem Ladegerät kann nur eine Verbindung gleichzeitig offen sein. Ein
   Ladegerät, das ein anderes Programm benutzt, stoppt `icharger.force_stop()`.
   Programme ohne diese Bibliothek, zum Beispiel DataExplorer, kennen die Sperre
-  nicht. Schließe sie vorher.
+  nicht. Schließe sie vorher. Unter Windows und macOS gilt die Sperre nur
+  zwischen Programmen desselben Benutzers.
 
 Den angeschlossenen Akku prüft das Ladegerät nach dem Start selbst. Frage also
 mit `status()` nach, ob das Programm wirklich läuft.
