@@ -93,6 +93,11 @@ Without the feature `hid`, the library contains only the simulated charger.
 - Values outside the ratings of the model or the range of the chemistry are
   refused.
 - An unknown model can only be read.
+- Stopping waits until the charger reports that it has stopped, and fails
+  otherwise.
+- Only one connection to a charger can be open at a time. To stop a charger that
+  another program uses, call `icharger.force_stop()`. Programs that do not use
+  this library, such as DataExplorer, do not know this lock. Close them first.
 
 The charger checks the connected battery itself after the start. So ask
 `status()` whether the program really runs.

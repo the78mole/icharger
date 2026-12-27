@@ -2,7 +2,7 @@
 name = "icharger-python"
 version.workspace = true
 edition = "2021"
-rust-version = "1.88"
+rust-version = "1.89"
 description = "Python bindings of the crate icharger"
 license = "MIT"
 publish = false

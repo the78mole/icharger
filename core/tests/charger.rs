@@ -17,6 +17,14 @@ fn charger(access: Access) -> (SimulatedCharger, Charger) {
     (simulated, charger)
 }
 
+/// Nothing was written except the slots of programs to read.
+fn only_selected(simulated: &SimulatedCharger) -> bool {
+    simulated
+        .writes()
+        .iter()
+        .all(|(address, values)| *address == 0x8001 && values.len() == 1)
+}
+
 fn close(a: f64, b: f64) -> bool {
     (a - b).abs() < 0.02
 }
@@ -65,13 +73,10 @@ fn read_only_access_never_writes() {
 #[test]
 fn browse_access_only_selects_programs() {
     let (simulated, mut charger) = charger(Access::Browse);
-    assert_eq!(charger.programs().unwrap().len(), 10);
+    assert_eq!(charger.programs().unwrap().len(), 11);
     assert!(charger.stop().is_err());
     assert!(charger.change_program(0, &ProgramChange::default()).is_err());
-    assert!(simulated
-        .writes()
-        .iter()
-        .all(|(address, values)| *address == 0x8001 && values.len() == 1));
+    assert!(only_selected(&simulated));
 }
 
 #[test]
@@ -172,7 +177,7 @@ fn refuses_a_program_for_another_battery() {
     let request = StartRequest::new(Operation::Charge, POWER_SLOT, Chemistry::PowerSupply);
     assert!(charger.start(&request).is_err());
     assert!(!charger.status().unwrap().running);
-    assert!(simulated.writes().iter().all(|(address, _)| *address == 0x8001));
+    assert!(only_selected(&simulated));
 }
 
 /// @relation(SAF-002, scope=function)
@@ -237,7 +242,7 @@ fn changes_are_stored_and_checked() {
 /// @relation(SAF-003, scope=function)
 #[test]
 fn values_outside_the_limits_are_refused() {
-    let (_, mut charger) = charger(Access::Control);
+    let (simulated, mut charger) = charger(Access::Control);
     let none = ProgramChange::default;
     for (slot, change) in [
         (
@@ -324,6 +329,7 @@ fn values_outside_the_limits_are_refused() {
         );
     }
     assert!(matches!(charger.change_program(20, &none()), Err(Error::EmptySlot(20))));
+    assert!(only_selected(&simulated));
 }
 
 /// @relation(PSU-001, scope=function)
@@ -340,20 +346,20 @@ fn works_as_a_power_supply() {
     charger.start_power_supply(POWER_SLOT, 12.0, 2.0).unwrap();
     let values = charger.measure().unwrap();
     assert!(close(values.output_voltage, 12.0) && close(values.current, 1.2));
-    charger.modify_running(24.0, 2.0).unwrap();
+    // Too much load: the current is limited, and the voltage falls.
+    simulated.connect_load(Some(3.0)).unwrap();
     let values = charger.measure().unwrap();
-    assert!(close(values.output_voltage, 20.0) && close(values.current, 2.0));
-    assert!(charger.modify_running(60.0, 2.0).is_err());
+    assert!(close(values.output_voltage, 6.0) && close(values.current, 2.0));
     charger.stop().unwrap();
     assert_eq!(charger.measure().unwrap().output_voltage, 0.0);
-    assert!(charger.modify_running(12.0, 2.0).is_err());
 }
 
 /// @relation(SAF-004, scope=function)
 #[test]
 fn power_supply_needs_the_expected_values_and_no_auto_start() {
-    let (_, mut charger) = charger(Access::Control);
+    let (simulated, mut charger) = charger(Access::Control);
     let error = charger.start_power_supply(POWER_SLOT, 12.0, 15.0).unwrap_err();
+    assert!(only_selected(&simulated));
     assert_eq!(
         error.to_string(),
         "the program is set to 5.000 V and 15.00 A, not to 12.000 V and 15.00 A"
@@ -454,7 +460,7 @@ fn log_packets_in_between_are_skipped() {
         Access::Browse,
     )
     .unwrap();
-    assert_eq!(charger.programs().unwrap().len(), 10);
+    assert_eq!(charger.programs().unwrap().len(), 11);
 }
 
 /// @relation(SAF-003, scope=function)
@@ -478,7 +484,13 @@ fn unknown_models_can_only_be_read() {
 #[test]
 fn simulated_batteries_must_be_possible() {
     let simulated = SimulatedCharger::x12();
-    for (cells, voltage, capacity) in [(0, 3.7, 1.0), (13, 3.7, 1.0), (1, f64::NAN, 1.0), (1, 3.7, 0.0)] {
+    for (cells, voltage, capacity) in [
+        (0, 3.7, 1.0),
+        (13, 3.7, 1.0),
+        (1, f64::NAN, 1.0),
+        (1, 3.7, 0.0),
+        (1, 3.7, 1e300),
+    ] {
         assert!(simulated.connect_battery(cells, voltage, capacity).is_err());
     }
     assert!(simulated.connect_load(Some(0.0)).is_err());
@@ -503,4 +515,205 @@ fn silence_is_a_timeout() {
         Charger::new(Silent(SimulatedCharger::x12(), true), Access::ReadOnly),
         Err(Error::Timeout)
     ));
+}
+
+/// @relation(CHG-001, scope=function)
+#[test]
+fn balancing_takes_a_while_and_ends() {
+    let (simulated, mut charger) = charger(Access::Control);
+    simulated.connect_battery(4, 3.7, 2.0).unwrap();
+    charger
+        .start(&StartRequest::new(Operation::Balance, 0, Chemistry::LiPo))
+        .unwrap();
+    simulated.advance(Duration::from_secs(10));
+    assert!(charger.status().unwrap().running);
+    simulated.advance(Duration::from_secs(100));
+    assert!(!charger.status().unwrap().running);
+}
+
+#[test]
+fn any_time_can_pass_in_the_simulation() {
+    let (simulated, mut charger) = charger(Access::Control);
+    simulated.advance(Duration::MAX);
+    charger.start_power_supply(POWER_SLOT, 5.0, 15.0).unwrap();
+    simulated.advance(Duration::MAX);
+    assert!(charger.status().unwrap().running);
+}
+
+/// The programs of an X12 allow everything, whatever the chemistry.
+///
+/// @relation(SAF-002, scope=function)
+#[test]
+fn refuses_operations_the_chemistry_does_not_have() {
+    let (simulated, mut charger) = charger(Access::Control);
+    simulated.connect_battery(6, 2.0, 5.0).unwrap();
+    for (operation, slot, chemistry) in [
+        (Operation::Storage, 8, Chemistry::Lead),
+        (Operation::Balance, 8, Chemistry::Lead),
+        (Operation::Balance, 5, Chemistry::NiMh),
+        (Operation::Storage, 7, Chemistry::NiZn),
+    ] {
+        let error = charger
+            .start(&StartRequest::new(operation, slot, chemistry))
+            .unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            format!("the program does not allow the operation {operation}")
+        );
+    }
+    assert!(only_selected(&simulated));
+}
+
+/// A connection on which something goes wrong: the function gets each packet
+/// and returns what really reaches the charger.
+struct Faulty<F> {
+    inner: SimulatedCharger,
+    pass: F,
+}
+
+impl<F: FnMut(&mut SimulatedCharger, Packet) -> Option<Packet> + Send> Transport for Faulty<F> {
+    fn send(&mut self, packet: &Packet) -> Result<()> {
+        match (self.pass)(&mut self.inner, *packet) {
+            Some(packet) => self.inner.send(&packet),
+            None => Ok(()),
+        }
+    }
+
+    fn receive(&mut self, timeout: Duration) -> Result<Option<Packet>> {
+        self.inner.receive(timeout)
+    }
+}
+
+fn faulty(
+    pass: impl FnMut(&mut SimulatedCharger, Packet) -> Option<Packet> + Send + 'static,
+) -> (SimulatedCharger, Charger) {
+    let simulated = SimulatedCharger::x12();
+    let inner = simulated.clone();
+    let charger = Charger::new(Faulty { inner, pass }, Access::Control).unwrap();
+    (simulated, charger)
+}
+
+/// Function, first register and number of registers.
+fn request(packet: &Packet) -> (u8, u16, u16) {
+    let word = |at: usize| u16::from_be_bytes([packet[at], packet[at + 1]]);
+    (packet[2], word(3), word(5))
+}
+
+const ORDER_TO_STOP: (u8, u16, u16) = (0x10, 0x8002, 3);
+const ORDER_TO_SAVE: (u8, u16, u16) = (0x10, 0x8001, 4);
+
+fn start_with_battery(simulated: &SimulatedCharger, charger: &mut Charger) {
+    simulated.connect_battery(3, 3.7, 5.0).unwrap();
+    charger
+        .start(&StartRequest::new(Operation::Charge, 0, Chemistry::LiPo))
+        .unwrap();
+}
+
+/// @relation(SAF-005, scope=function)
+#[test]
+fn an_ignored_stop_is_an_error() {
+    let (simulated, mut charger) = faulty(|_, mut packet| {
+        if request(&packet) == ORDER_TO_STOP {
+            // The charger confirms the write, but the order is not unlocked.
+            packet[10..12].fill(0);
+        }
+        Some(packet)
+    });
+    start_with_battery(&simulated, &mut charger);
+    assert!(matches!(charger.stop(), Err(Error::StillRunning)));
+}
+
+/// @relation(SAF-005, scope=function)
+#[test]
+fn a_lost_stop_is_sent_again() {
+    let mut lost = false;
+    let (simulated, mut charger) = faulty(move |_, packet| {
+        let lose = request(&packet) == ORDER_TO_STOP && !lost;
+        lost |= lose;
+        (!lose).then_some(packet)
+    });
+    start_with_battery(&simulated, &mut charger);
+    charger.stop().unwrap();
+    assert!(!charger.status().unwrap().running);
+}
+
+/// Another program selects the power supply while the program for LiPo is
+/// read. Without a check, its values would count as those of slot 0.
+///
+/// @relation(SAF-002, SAF-006, scope=function)
+#[test]
+fn notices_when_somebody_else_selects_a_program() {
+    let (simulated, mut charger) = faulty(|charger, packet| {
+        if request(&packet).1 == 0x8C00 {
+            let mut other = [0; 64];
+            other[..11].copy_from_slice(&[11, 0x30, 0x10, 0x80, 0x01, 0, 1, 2, 0, POWER_SLOT, 0]);
+            charger.send(&other).unwrap();
+            charger.receive(Duration::ZERO).unwrap();
+        }
+        Some(packet)
+    });
+    let error = charger
+        .start(&StartRequest::new(Operation::Charge, 0, Chemistry::LiPo))
+        .unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "unexpected answer from the charger: the charger switched from slot 0 to 9 while it was read"
+    );
+    assert!(only_selected(&simulated));
+}
+
+/// @relation(CHG-003, scope=function)
+#[test]
+fn a_change_that_was_not_stored_is_dropped() {
+    let (_, mut charger) = faulty(|_, packet| (request(&packet) != ORDER_TO_SAVE).then_some(packet));
+    let change = ProgramChange {
+        charge_current: Some(5.0),
+        ..ProgramChange::default()
+    };
+    assert!(matches!(charger.change_program(0, &change), Err(Error::Timeout)));
+    assert_eq!(charger.program(0).unwrap().charge_current, 2.0);
+}
+
+/// @relation(CHG-003, scope=function)
+#[test]
+fn a_change_counts_if_only_the_answer_was_lost() {
+    let (_, mut charger) = faulty(|charger, packet| {
+        if request(&packet) != ORDER_TO_SAVE {
+            return Some(packet);
+        }
+        charger.send(&packet).unwrap();
+        charger.receive(Duration::ZERO).unwrap();
+        None
+    });
+    let change = ProgramChange {
+        charge_current: Some(5.0),
+        ..ProgramChange::default()
+    };
+    assert_eq!(charger.change_program(0, &change).unwrap().charge_current, 5.0);
+}
+
+/// The values may have been set on the charger itself.
+///
+/// @relation(SAF-003, scope=function)
+#[test]
+fn a_stored_program_outside_the_limits_does_not_start() {
+    let (simulated, mut charger) = charger(Access::Control);
+    let write = |packet: &[u8]| {
+        let mut padded = [0; 64];
+        padded[..packet.len()].copy_from_slice(packet);
+        let mut simulated = simulated.clone();
+        simulated.send(&padded).unwrap();
+        simulated.receive(Duration::ZERO).unwrap();
+    };
+    // 4.5 V per cell (0x1194) at byte 80 of the first program, then save it.
+    write(&[10, 0x30, 0x10, 0x8C, 40, 0, 1, 2, 0x11, 0x94]);
+    write(&[16, 0x30, 0x10, 0x80, 0x01, 0, 4, 8, 0, 0, 0, 0, 0x55, 0xAA, 0, 5]);
+    let error = charger
+        .start(&StartRequest::new(Operation::Charge, 0, Chemistry::LiPo))
+        .unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "the charge voltage must be from 3.85 to 4.35 V, not 4.5"
+    );
+    assert!(!charger.status().unwrap().running);
 }

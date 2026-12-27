@@ -2,7 +2,7 @@
 name = "icharger"
 version.workspace = true
 edition = "2021"
-rust-version = "1.88"
+rust-version = "1.89"
 description = "Driver for Junsi iCharger X6 and X12 battery chargers over USB"
 license = "MIT"
 repository = "https://github.com/the78mole/icharger"
@@ -23,3 +23,7 @@ hidapi = { version = "2.6", default-features = false, features = ["linux-native-
 
 [target.'cfg(not(target_os = "linux"))'.dependencies]
 hidapi = { version = "2.6", optional = true }
+
+[[example]]
+name = "readout"
+required-features = ["hid"]

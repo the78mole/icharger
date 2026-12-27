@@ -14,7 +14,7 @@ use crate::charger::Operation;
 use crate::error::{Error, Result};
 use crate::frame::{encode_answer, Area, Request};
 use crate::model::Model;
-use crate::program::{Chemistry, Program, ProgramData};
+use crate::program::{Chemistry, PowerSupplySettings, Program, ProgramData};
 use crate::registers::{control, device, from_bytes, index, output, program, system};
 use crate::transport::{Packet, Transport};
 
@@ -30,6 +30,10 @@ const CELL_SPAN: f64 = 1.2;
 const END_CURRENT: f64 = 0.1;
 /// Longest step of the calculation in s.
 const STEP: f64 = 1.0;
+/// Balancing takes this long in s, whatever the cells are like.
+const BALANCE_TIME: f64 = 60.0;
+/// In Ah. Keeps the time to charge a battery finite.
+const MAX_CAPACITY: f64 = 1000.0;
 /// End voltages for chemistries whose programs have no such setting.
 const NICKEL_FULL: f64 = 1.45;
 const NICKEL_EMPTY: f64 = 1.0;
@@ -39,7 +43,7 @@ const INTERNAL_ERROR: u8 = 16;
 const WRONG_CELLS: u8 = 26;
 
 /// Names, types and currents (10 mA) of the programs a new X12 has.
-const PROGRAMS: [(&str, u16); 10] = [
+const PROGRAMS: [(&str, u16); 11] = [
     ("LiPo", 200),
     ("LiIo", 200),
     ("LiFe", 200),
@@ -50,6 +54,7 @@ const PROGRAMS: [(&str, u16); 10] = [
     ("NiZn", 150),
     ("Pb", 200),
     ("Power", 200),
+    ("User", 200),
 ];
 
 /// Settings of these programs: offset in bytes and value.
@@ -93,6 +98,8 @@ struct Run {
     /// What is still to be done, the current one first.
     phases: VecDeque<Operation>,
     program: Program,
+    /// In s.
+    balance_left: f64,
 }
 
 #[derive(Default)]
@@ -142,9 +149,10 @@ impl SimulatedCharger {
 
     /// Voltage per cell in V, capacity in Ah.
     pub fn connect_battery(&self, cells: u8, cell_voltage: f64, capacity: f64) -> Result<()> {
-        if !(1..=MAX_CELLS).contains(&cells) || !positive(cell_voltage) || !positive(capacity) {
+        let possible = positive(cell_voltage) && positive(capacity) && capacity <= MAX_CAPACITY;
+        if !(1..=MAX_CELLS).contains(&cells) || !possible {
             return Err(Error::Invalid(format!(
-                "a battery needs 1 to {MAX_CELLS} cells, a voltage and a capacity above 0"
+                "a battery needs 1 to {MAX_CELLS} cells, a voltage above 0 and a capacity up to {MAX_CAPACITY} Ah"
             )));
         }
         let mut state = self.lock();
@@ -185,8 +193,10 @@ impl SimulatedCharger {
     pub fn advance(&self, time: Duration) {
         let mut state = self.lock();
         let mut left = time.as_secs_f64();
-        while left > 0.0 {
-            let step = left.min(STEP);
+        // Every program for a battery ends. A power supply does not, but its
+        // output stays the same, so one step is enough.
+        while left > 0.0 && state.run.is_some() {
+            let step = if state.supply().is_some() { left } else { left.min(STEP) };
             state.step(step);
             left -= step;
         }
@@ -296,14 +306,6 @@ impl State {
         match order {
             control::STOP => self.finish(),
             control::RUN => self.start(),
-            control::MODIFY => {
-                let [.., current, voltage] = self.control;
-                if let Some(run) = &mut self.run {
-                    run.program.power_supply.current = f64::from(current) / 100.0;
-                    run.program.power_supply.voltage = f64::from(voltage) / 1000.0;
-                }
-                self.update_output();
-            }
             control::SAVE_PROGRAM => self.stored[self.selected] = self.working.clone(),
             _ => {}
         }
@@ -330,7 +332,11 @@ impl State {
             Operation::Cycle => VecDeque::from([Operation::Charge, Operation::Discharge]),
             other => VecDeque::from([other]),
         };
-        self.run = Some(Run { phases, program });
+        self.run = Some(Run {
+            phases,
+            program,
+            balance_left: BALANCE_TIME,
+        });
         self.update_output();
     }
 
@@ -355,6 +361,9 @@ impl State {
         if let Some(battery) = &mut self.battery {
             battery.cell_voltage += moved / battery.capacity * CELL_SPAN;
         }
+        if let Some(run) = self.run.as_mut().filter(|run| run.balances()) {
+            run.balance_left -= seconds;
+        }
         self.update_output();
         self.end_phase_if_done();
     }
@@ -362,7 +371,7 @@ impl State {
     /// Ends the current phase once hardly any current flows.
     fn end_phase_if_done(&mut self) {
         let Some(run) = &mut self.run else { return };
-        if run.program.chemistry == Chemistry::PowerSupply {
+        if run.program.chemistry == Chemistry::PowerSupply || (run.balances() && run.balance_left > 0.0) {
             return;
         }
         let set = if self.current < 0.0 {
@@ -381,14 +390,14 @@ impl State {
         }
     }
 
+    /// Settings of the running power supply.
+    fn supply(&self) -> Option<PowerSupplySettings> {
+        let program = &self.run.as_ref()?.program;
+        (program.chemistry == Chemistry::PowerSupply).then_some(program.power_supply)
+    }
+
     fn update_output(&mut self) {
-        let supply = self
-            .run
-            .as_ref()
-            .map(|run| &run.program)
-            .filter(|p| p.chemistry == Chemistry::PowerSupply);
-        if let Some(program) = supply {
-            let settings = program.power_supply;
+        if let Some(settings) = self.supply() {
             self.current = self
                 .load
                 .map_or(0.0, |ohms| (settings.voltage / ohms).min(settings.current));
@@ -444,6 +453,12 @@ impl State {
         let mut registers = vec![self.stored.len() as u16];
         registers.extend(from_bytes(&slots));
         registers
+    }
+}
+
+impl Run {
+    fn balances(&self) -> bool {
+        self.phases.front() == Some(&Operation::Balance)
     }
 }
 

@@ -17,6 +17,7 @@ __all__ = [
     "Ratings",
     "SimulatedCharger",
     "Status",
+    "force_stop",
     "list_devices",
 ]
 
@@ -34,7 +35,10 @@ class ChargerError(Exception):
     """The charger or this library refused a request."""
 
 class ChargerConnectionError(ChargerError):
-    """The charger cannot be reached."""
+    """The charger cannot be reached, is already in use or did not answer.
+
+    If it did not answer, it may still have carried out the request.
+    """
 
 @final
 class DeviceInfo:
@@ -69,6 +73,8 @@ class Status:
 
 @final
 class Measurement:
+    """Values read within a few milliseconds, not strictly at the same moment."""
+
     #: Counter of the charger, unit not documented.
     timestamp: int
     input_voltage: float
@@ -79,8 +85,9 @@ class Measurement:
     #: Charge moved since the start.
     capacity: float
     internal_temperature: float
-    #: Without a sensor, the X12 reports 0.
-    external_temperature: float
+    #: ``None`` without a sensor. The X12 then reports 0, so exactly 0 is also
+    #: taken for no sensor.
+    external_temperature: float | None
     cell_voltages: list[float]
     cell_resistances: list[float]
 
@@ -101,6 +108,7 @@ class Program:
     #: ``None`` if the charger detects the number.
     cells: int | None
     capacity: float | None
+    #: What :meth:`Charger.start` accepts, empty for a power supply.
     operations: list[str]
     charge_current: float
     discharge_current: float
@@ -134,6 +142,9 @@ class Charger:
 
     Closing the connection does not stop the charger. It goes on with what it
     does, so call :meth:`stop` first.
+
+    Only one connection to a charger can be open at a time, see
+    :func:`force_stop`.
     """
 
     @staticmethod
@@ -188,7 +199,9 @@ class Charger:
         """Starts a program with a battery.
 
         Refuses a program for another chemistry or number of cells. The charger
-        checks the battery itself, so ask :meth:`status` whether it runs.
+        checks the battery itself, so ask :meth:`status` whether it runs. After
+        a :class:`ChargerConnectionError` it may run, so look before starting
+        again.
         """
 
     def start_power_supply(self, slot: int, voltage: float, current: float) -> None:
@@ -197,10 +210,14 @@ class Charger:
         Voltage and current must be those of the program.
         """
 
-    def modify_running(self, voltage: float, current: float) -> None:
-        """Changes the limits of the running program. Not tried on a charger yet."""
-
-    def stop(self) -> None: ...
+    def stop(self) -> None:
+        """Stops whatever runs and waits until the charger reports that."""
 
 def list_devices() -> list[str]:
     """Paths of all chargers on USB."""
+
+def force_stop(path: str | None = None) -> None:
+    """Stops a charger even if another program uses it.
+
+    That program is not told, so it may start the charger again.
+    """

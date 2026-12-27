@@ -1,19 +1,24 @@
 //! The charger as its user sees it.
 //!
-//! @relation(CHG-001, CHG-002, SAF-001, SAF-002, SAF-004, SAF-005, PSU-001, PSU-002, scope=file)
+//! @relation(CHG-001, CHG-002, SAF-001, SAF-002, SAF-004, SAF-005, SAF-006, PSU-001, scope=file)
 
 use std::fmt;
+use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use crate::error::{Error, Result, RunError};
 use crate::frame::{Area, Request, MAX_READ, MAX_WRITE};
 use crate::model::{Model, Ratings};
-use crate::program::{Chemistry, PowerSupplySettings, Program, ProgramChange, ProgramData};
+use crate::program::{Chemistry, Program, ProgramChange, ProgramData};
 use crate::registers::{control, device, index, output, program, system, to_bytes, to_text};
 use crate::transport::Transport;
 
 /// The charger answers within about 3 ms.
 const TIMEOUT: Duration = Duration::from_secs(1);
+/// How often the order to stop is sent, and how long the charger has each time.
+const STOP_ATTEMPTS: usize = 4;
+const STOP_TIME: Duration = Duration::from_millis(500);
+const STOP_POLL: Duration = Duration::from_millis(20);
 /// The X series has one output, the DUO models have two.
 const CHANNEL: u16 = 0;
 
@@ -106,7 +111,10 @@ pub struct Status {
     pub control_code: u16,
 }
 
-/// Values at one moment, in V, A, Ah, °C and Ω.
+/// Values in V, A, Ah, °C and Ω.
+///
+/// They come in several packets within a few milliseconds. The charger may
+/// update them in between, so they are not strictly from the same moment.
 ///
 /// The scales of voltage and temperature are checked on an X12. Those of
 /// current, charge and resistance come from the registers of programs and
@@ -122,8 +130,9 @@ pub struct Measurement {
     /// Charge moved since the start.
     pub capacity: f64,
     pub internal_temperature: f64,
-    /// Without a sensor, the X12 reports 0.
-    pub external_temperature: f64,
+    /// `None` without a sensor. The X12 then reports 0, so exactly 0 °C (or
+    /// 0 °F, if set) is also taken for no sensor.
+    pub external_temperature: Option<f64>,
     /// One value per cell the model can balance, 0 if nothing is connected.
     pub cell_voltages: Vec<f64>,
     pub cell_resistances: Vec<f64>,
@@ -171,6 +180,16 @@ impl StartRequest {
             ..self
         }
     }
+}
+
+/// Stops a charger even if another program uses it. `None` takes the only
+/// charger on USB.
+///
+/// Everything else needs the charger for itself, see [`Error::InUse`]. The
+/// other program is not told, so it may start the charger again.
+#[cfg(feature = "hid")]
+pub fn force_stop(path: Option<&str>) -> Result<()> {
+    Charger::new(crate::hid::HidTransport::open_shared(path)?, Access::Control)?.stop()
 }
 
 /// An iCharger with one output.
@@ -242,6 +261,8 @@ impl Charger {
         Ok(())
     }
 
+    /// The state and its codes are read one after the other, so an error may
+    /// already belong to a later moment than [`Status::running`].
     pub fn status(&mut self) -> Result<Status> {
         let word = self.status_word()?;
         let first = output::CONTROL_STATUS;
@@ -280,7 +301,9 @@ impl Charger {
             current: signed(output::CURRENT) / 100.0,
             capacity: f64::from(long(&registers[output::CAPACITY..]) as i32) / 1000.0,
             internal_temperature: celsius(signed(output::INTERNAL_TEMPERATURE) / 10.0),
-            external_temperature: celsius(signed(output::EXTERNAL_TEMPERATURE) / 10.0),
+            external_temperature: Some(signed(output::EXTERNAL_TEMPERATURE) / 10.0)
+                .filter(|shown| *shown != 0.0)
+                .map(celsius),
             cell_voltages: (0..cells).map(|cell| volts(output::CELL_VOLTAGES + cell)).collect(),
             cell_resistances: (0..cells)
                 .map(|cell| f64::from(registers[output::CELL_RESISTANCES + cell]) / 10_000.0)
@@ -322,6 +345,12 @@ impl Charger {
 
     /// Changes a program and stores it in the charger for good. Nothing is
     /// written if the program already has these values.
+    ///
+    /// Current and voltage are checked one by one. Together they may exceed
+    /// the power of the charger, which then lowers the current itself.
+    ///
+    /// After an error, the program is either unchanged or completely changed.
+    /// Read it again to see which, if the connection was lost.
     pub fn change_program(&mut self, slot: u8, change: &ProgramChange) -> Result<Program> {
         self.require(Access::Control)?;
         let ratings = self.known_ratings()?;
@@ -329,15 +358,13 @@ impl Charger {
         let before = self.read_slot(slot)?;
         let after = before.changed(slot, change, &ratings)?;
         if after != before {
-            for (first, values) in after.differences(&before) {
-                self.write(program::BASE + first, values)?;
-            }
-            self.write(
-                control::SLOT,
-                vec![slot.into(), CHANNEL, control::UNLOCK, control::SAVE_PROGRAM],
-            )?;
-            // Selecting it again shows what is really stored.
-            if self.read_slot(slot)? != after {
+            let stored = self.store(slot, &after.differences(&before));
+            // Loading it again shows what is really stored. After an error, it
+            // also drops changes that were not stored.
+            let found = self.reload(slot);
+            if !matches!(&found, Ok(found) if *found == after) {
+                stored?;
+                found?;
                 return Err(Error::Protocol(format!(
                     "the charger did not store the change of slot {slot}"
                 )));
@@ -346,8 +373,30 @@ impl Charger {
         after.decode(slot)
     }
 
+    fn store(&mut self, slot: u8, differences: &[(u16, Vec<u16>)]) -> Result<()> {
+        for (first, values) in differences {
+            self.write(program::BASE + first, values.clone())?;
+        }
+        self.write(
+            control::SLOT,
+            vec![slot.into(), CHANNEL, control::UNLOCK, control::SAVE_PROGRAM],
+        )
+    }
+
+    /// Selects another program in between, because the charger might keep
+    /// unsaved changes if the same one is selected again.
+    fn reload(&mut self, slot: u8) -> Result<ProgramData> {
+        if let Some(other) = self.slots()?.into_iter().find(|other| *other != slot) {
+            self.write(control::SLOT, vec![other.into()])?;
+        }
+        self.read_slot(slot)
+    }
+
     /// Starts a program with a battery. The charger then checks the battery
     /// itself, so ask [`Charger::status`] whether it runs.
+    ///
+    /// After [`Error::Timeout`], the program may run or may even have ended
+    /// already. Look at the charger before starting again.
     pub fn start(&mut self, request: &StartRequest) -> Result<()> {
         if request.chemistry == Chemistry::PowerSupply {
             return Err(Error::Invalid(
@@ -355,6 +404,7 @@ impl Charger {
             ));
         }
         let program = self.startable(request.slot, request.chemistry)?;
+        program.check(&self.known_ratings()?)?;
         if !program.operations.contains(&request.operation) {
             return Err(Error::Invalid(format!(
                 "the program does not allow the operation {}",
@@ -373,7 +423,8 @@ impl Charger {
 
     /// Starts a program that works as a power supply. Voltage and current are
     /// those of the program, see [`Charger::change_program`]. They are asked
-    /// for here so that a wrong voltage never reaches the output.
+    /// for here so that a wrong voltage never reaches the output. For
+    /// [`Error::Timeout`], see [`Charger::start`].
     pub fn start_power_supply(&mut self, slot: u8, voltage: f64, current: f64) -> Result<()> {
         let ratings = self.known_ratings()?;
         let program = self.startable(slot, Chemistry::PowerSupply)?;
@@ -394,26 +445,31 @@ impl Charger {
         self.run(Operation::Charge, slot)
     }
 
-    /// Stops whatever runs.
+    /// Stops whatever runs and waits until the charger reports that it has
+    /// stopped. Fails with [`Error::StillRunning`] if it does not.
     pub fn stop(&mut self) -> Result<()> {
         self.require(Access::Control)?;
-        self.write(control::CHANNEL, vec![CHANNEL, control::UNLOCK, control::STOP])
+        let mut result = Err(Error::StillRunning);
+        for _ in 0..STOP_ATTEMPTS {
+            result = self.try_to_stop();
+            // Unlike a start, a stop may be repeated without harm.
+            if !matches!(result, Err(Error::StillRunning | Error::Timeout)) {
+                break;
+            }
+        }
+        result
     }
 
-    /// Changes the limits of the running program without storing them.
-    ///
-    /// Not tried on a charger yet: the protocol describes this order, but not
-    /// the units. This library assumes mV and 10 mA as in the programs.
-    pub fn modify_running(&mut self, voltage: f64, current: f64) -> Result<()> {
-        self.require(Access::Control)?;
-        let ratings = self.known_ratings()?;
-        if self.status_word()? & device::RUNNING == 0 {
-            return Err(Error::Invalid("no program is running".into()));
+    fn try_to_stop(&mut self) -> Result<()> {
+        self.write(control::CHANNEL, vec![CHANNEL, control::UNLOCK, control::STOP])?;
+        let deadline = Instant::now() + STOP_TIME;
+        while self.status_word()? & device::RUNNING != 0 {
+            if Instant::now() >= deadline {
+                return Err(Error::StillRunning);
+            }
+            sleep(STOP_POLL);
         }
-        PowerSupplySettings::new(voltage, current).check(&ratings)?;
-        let values = vec![(current * 100.0).round() as u16, (voltage * 1000.0).round() as u16];
-        self.write(control::LIMIT_CURRENT, values)?;
-        self.write(control::CHANNEL, vec![CHANNEL, control::UNLOCK, control::MODIFY])
+        Ok(())
     }
 
     fn startable(&mut self, slot: u8, expected: Chemistry) -> Result<Program> {
@@ -443,11 +499,16 @@ impl Charger {
             return Err(Error::EmptySlot(slot));
         }
         self.write(control::SLOT, vec![slot.into()])?;
-        Ok(ProgramData::new(self.read(
-            Area::Holding,
-            program::BASE,
-            program::COUNT,
-        )?))
+        let registers = self.read(Area::Holding, program::BASE, program::COUNT)?;
+        // Somebody else may have selected another program while this one was
+        // read, for example a program that ignores the lock.
+        let selected = self.read(Area::Holding, control::SLOT, 1)?[0];
+        if selected != slot.into() {
+            return Err(Error::Protocol(format!(
+                "the charger switched from slot {slot} to {selected} while it was read"
+            )));
+        }
+        Ok(ProgramData::new(registers))
     }
 
     fn known_ratings(&self) -> Result<Ratings> {

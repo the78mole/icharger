@@ -2,7 +2,7 @@
 resolver = "2"
 members = ["core", "python"]
 # `cargo build` alone builds only the library in Rust.
-default-members = ["core", "python"]
+default-members = ["core"]
 
 [workspace.package]
 # The published version comes from the commit messages, see

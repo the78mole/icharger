@@ -81,6 +81,19 @@ impl Chemistry {
         }
     }
 
+    /// What the display offers for this chemistry. The stored programs do not
+    /// tell: those of the X12 have all bits set.
+    fn operations(self) -> &'static [Operation] {
+        use Operation::*;
+        match self {
+            Chemistry::NiZn => &[Charge, Discharge, Cycle, Balance],
+            Chemistry::NiMh | Chemistry::NiCd => &[Charge, Discharge, Cycle],
+            Chemistry::Lead => &[Charge, Discharge],
+            Chemistry::PowerSupply | Chemistry::Unknown(_) => &[],
+            _ => &[Charge, Storage, Discharge, Cycle, Balance],
+        }
+    }
+
     fn voltages(self) -> VoltageFields {
         // Offsets and ranges in V. The ranges are those of the X6 manual.
         let (charge, storage, discharge) = match self {
@@ -152,6 +165,8 @@ pub struct Program {
     pub cells: Option<u8>,
     /// Nominal capacity in Ah, `None` if not set.
     pub capacity: Option<f64>,
+    /// What [`Charger::start`](crate::Charger::start) accepts. Empty for a
+    /// power supply.
     pub operations: Vec<Operation>,
     /// In A.
     pub charge_current: f64,
@@ -163,6 +178,36 @@ pub struct Program {
     pub discharge_voltage: Option<f64>,
     /// Only used by programs with [`Chemistry::PowerSupply`].
     pub power_supply: PowerSupplySettings,
+}
+
+impl Program {
+    /// Whether a program for a battery may be started as it is stored. It may
+    /// have been changed on the charger or by another program.
+    pub(crate) fn check(&self, ratings: &Ratings) -> Result<()> {
+        if let Chemistry::Unknown(_) = self.chemistry {
+            return Err(Error::Invalid(format!(
+                "a program for {} is not started",
+                self.chemistry
+            )));
+        }
+        in_range("the charge current", self.charge_current, &ratings.current, "A")?;
+        in_range("the discharge current", self.discharge_current, &ratings.current, "A")?;
+        let fields = self.chemistry.voltages();
+        for (what, value, field) in [
+            ("the charge voltage", self.charge_voltage, fields.charge),
+            ("the storage voltage", self.storage_voltage, fields.storage),
+            ("the discharge voltage", self.discharge_voltage, fields.discharge),
+        ] {
+            if let (Some(value), Some((_, range))) = (value, field) {
+                in_range(what, value, &range, "V")?;
+            }
+        }
+        let lithium = self.chemistry.cells_field() == Some(at::LITHIUM_CELLS);
+        if lithium && self.cells.is_some_and(|cells| cells > ratings.cells) {
+            return Err(too_many_cells(ratings));
+        }
+        Ok(())
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -178,16 +223,6 @@ pub struct PowerSupplySettings {
 }
 
 impl PowerSupplySettings {
-    pub(crate) fn new(voltage: f64, current: f64) -> PowerSupplySettings {
-        PowerSupplySettings {
-            voltage,
-            current,
-            lock: false,
-            auto_start: false,
-            live_update: false,
-        }
-    }
-
     pub(crate) fn check(&self, ratings: &Ratings) -> Result<()> {
         in_range("the voltage", self.voltage, &ratings.supply_voltage, "V")?;
         in_range("the current", self.current, &ratings.supply_current, "A")
@@ -267,6 +302,7 @@ impl ProgramData {
                 .into_iter()
                 .filter(|(bit, _)| self.word(at::OPERATIONS) & (1 << bit) != 0)
                 .map(|(_, operation)| operation)
+                .filter(|operation| chemistry.operations().contains(operation))
                 .collect(),
             charge_current: f64::from(self.word(at::CHARGE_CURRENT)) / CENTI,
             discharge_current: f64::from(self.word(at::DISCHARGE_CURRENT)) / CENTI,
@@ -318,10 +354,7 @@ impl ProgramData {
                 return Err(missing("the number of cells", chemistry));
             }
             if cells > ratings.cells {
-                return Err(Error::Invalid(format!(
-                    "the number of cells must be at most {}",
-                    ratings.cells
-                )));
+                return Err(too_many_cells(ratings));
             }
             data.bytes[at::LITHIUM_CELLS] = cells;
         }
@@ -384,6 +417,10 @@ fn in_range(what: &str, value: f64, range: &RangeInclusive<f64>, unit: &str) -> 
     )))
 }
 
+fn too_many_cells(ratings: &Ratings) -> Error {
+    Error::Invalid(format!("the number of cells must be at most {}", ratings.cells))
+}
+
 fn missing(what: &str, chemistry: Chemistry) -> Error {
     Error::Invalid(format!("a program for {chemistry} has no setting for {what}"))
 }
@@ -417,6 +454,7 @@ mod tests {
         assert_eq!(program.discharge_voltage, Some(3.0));
         assert_eq!(program.cells, None);
         assert_eq!(program.operations.len(), 5);
+        program.check(&Model::X12.ratings().unwrap()).unwrap();
     }
 
     #[test]
@@ -425,13 +463,22 @@ mod tests {
         assert_eq!((program.chemistry, program.cells), (Chemistry::Lead, Some(6)));
         assert_eq!((program.charge_voltage, program.storage_voltage), (Some(2.4), None));
         assert_eq!(program.capacity, None);
+        assert_eq!(program.operations, [Operation::Charge, Operation::Discharge]);
     }
 
     #[test]
     fn program_for_the_power_supply() {
         let program = data(POWER).decode(9).unwrap();
         assert_eq!(program.chemistry, Chemistry::PowerSupply);
-        assert_eq!(program.power_supply, PowerSupplySettings::new(38.0, 1.0));
+        let expected = PowerSupplySettings {
+            voltage: 38.0,
+            current: 1.0,
+            lock: false,
+            auto_start: false,
+            live_update: false,
+        };
+        assert_eq!(program.power_supply, expected);
+        assert_eq!(program.operations, []);
     }
 
     /// The fields of the power supply start in the middle of a register.

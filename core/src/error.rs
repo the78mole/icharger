@@ -15,6 +15,10 @@ pub enum Error {
     SeveralFound(Vec<String>),
     #[error("USB: {0}")]
     Usb(String),
+    /// The path of a charger that another program or connection uses.
+    #[error("the charger is already in use: {0}")]
+    InUse(String),
+    /// Nobody knows whether the charger carried out the request.
     #[error("the charger did not answer in time")]
     Timeout,
     #[error("unexpected answer from the charger: {0}")]
@@ -27,6 +31,8 @@ pub enum Error {
     UnknownModel(u16),
     #[error("a program is running")]
     Running,
+    #[error("the charger still runs after the order to stop")]
+    StillRunning,
     #[error("slot {0} contains no program")]
     EmptySlot(u8),
     #[error("the program in slot {slot} is for {found}, not for {expected}")]

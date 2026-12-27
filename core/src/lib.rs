@@ -29,6 +29,8 @@ mod registers;
 mod simulator;
 mod transport;
 
+#[cfg(feature = "hid")]
+pub use charger::force_stop;
 pub use charger::{Access, Charger, DeviceInfo, InputLimits, Measurement, Operation, StartRequest, Status};
 pub use error::{Error, Result, RunError};
 #[cfg(feature = "hid")]

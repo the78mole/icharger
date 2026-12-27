@@ -29,8 +29,11 @@ Reading the device registers: `07 30 04 00 00 00 0C`. An error has the bit
 `80` in the function: `04 30 84 02` means that the address does not exist (X12).
 The bytes after the length are left over from earlier packets (X12).
 
-Every program on the computer that has opened the charger gets all answers. So
-only one should talk to it at a time.
+Every program on the computer that has opened the charger gets all answers, and
+a packet does not tell which request it answers. So only one program should talk
+to the charger at a time. This library locks it: on Linux the device itself,
+elsewhere a file in the folder for temporary files. Other programs do not know
+that lock.
 
 ## Data types
 
@@ -95,9 +98,11 @@ start (assumed).
 - **Start:** one write from 0x8000 with operation, slot, 0, `55AA`, 1
   (DataExplorer).
 - **Stop:** one write from 0x8002 with 0, `55AA`, 0 (DataExplorer).
-- **Read a program:** write its slot to 0x8001, then read it from 0x8C00 (X12).
+- **Read a program:** write its slot to 0x8001, then read it from 0x8C00.
+  0x8001 can be read back (X12).
 - **Store a program:** write the changed registers from 0x8C00, then one write
-  from 0x8001 with slot, 0, `55AA`, 5 (assumed from the document).
+  from 0x8001 with slot, 0, `55AA`, 5 (assumed from the document). Selecting
+  another program and then this one again loads what is stored (assumed).
 - **Power supply:** the operation "charge" with a program of the type "Power"
   (DataExplorer). The same order with a program for a battery charges, so the
   type decides everything.
@@ -131,7 +136,7 @@ which is room for 32 slots.
 | 0 | Use: `FFFF` empty, `55AA` made by the user, 0 built in | |
 | 2 to 39 | Name | |
 | 40 | Capacity, 32 bits | mAh (X12) |
-| 53 | Allowed operations: bit 0 charge, 2 storage, 3 discharge, 4 cycle, 5 balance | |
+| 53 | Allowed operations: bit 0 charge, 2 storage, 3 discharge, 4 cycle, 5 balance. The X12 sets all bits in every program (X12), so the library also goes by the chemistry (assumed from the manual). | |
 | 61 | Type, see below | |
 | 62, 63, 64 | Cells for lithium, NiMH and NiCd, lead. 0: found by the charger (assumed) | |
 | 98, 100 | Charge current, discharge current | 10 mA (X12) |
@@ -158,7 +163,10 @@ the program with that name, the voltages match the defaults in the manual):
 
 ## What is still to be found out
 
-- Whether starting, stopping and storing work as described.
+- Whether starting, stopping and storing work as described, and how long the
+  charger still reports "running" after an order to stop.
+- Whether selecting a program over USB changes what a start on the charger
+  itself uses. The library leaves the last program it read selected.
 - The signs and units marked as assumed.
 - Whether "modify" or "live update" changes a running power supply.
 - Whether the power supply also takes up current.

@@ -126,9 +126,9 @@ MID: 8ddc772d1efa48c99f1983d501aa7c94
 UID: SAF-005
 STATUS: Proposed
 STAGE: Base
-TITLE: Stop after a lost connection
+TITLE: Stop reliably
 STATEMENT: >>>
-A new connection must be able to stop a program that another one has started. The documentation must say that the charger goes on without a connection.
+A new connection must be able to stop a program that another one has started, even while the other one is still open. Stopping must succeed only if the charger reports that nothing runs any more. The documentation must say that the charger goes on without a connection.
 <<<
 RATIONALE: >>>
 No sign was found that the charger stops by itself when USB is lost.
@@ -137,13 +137,41 @@ COMMENT: >>>
 [Claude] Proposed with the first version of the library.
 <<<
 COMMENT: >>>
-[DE] Stoppen nach verlorener Verbindung
+[DE] Zuverlässig stoppen
 
-Aussage: Eine neue Verbindung muss ein Programm stoppen können, das eine andere gestartet hat. Die Dokumentation muss sagen, dass das Ladegerät ohne Verbindung weiterläuft.
+Aussage: Eine neue Verbindung muss ein Programm stoppen können, das eine andere gestartet hat, auch wenn die andere noch offen ist. Das Stoppen darf nur gelingen, wenn das Ladegerät meldet, dass nichts mehr läuft. Die Dokumentation muss sagen, dass das Ladegerät ohne Verbindung weiterläuft.
 
 Begründung: Es wurde kein Hinweis gefunden, dass das Ladegerät bei einem Abbruch von USB von selbst stoppt.
 
 Kommentar: [Claude] Mit der ersten Version der Bibliothek vorgeschlagen.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: UR-005
+
+[REQUIREMENT]
+MID: e60f1a1cfdab431eaf2a7437bebb45f7
+UID: SAF-006
+STATUS: Proposed
+STAGE: Base
+TITLE: One connection at a time
+STATEMENT: >>>
+The library must refuse to open a charger that another connection of this library uses, except for stopping it. If another program selects a different program in the charger while the library reads one, the library must report an error.
+<<<
+RATIONALE: >>>
+All programs on the computer share the selected program and get all answers. Without this, the library could check one program and start another.
+<<<
+COMMENT: >>>
+[Claude] Added after the review of the first version.
+<<<
+COMMENT: >>>
+[DE] Eine Verbindung zur Zeit
+
+Aussage: Die Bibliothek darf ein Ladegerät nicht öffnen, das eine andere Verbindung dieser Bibliothek benutzt, außer um es zu stoppen. Wählt ein anderes Programm im Ladegerät etwas anderes an, während die Bibliothek ein Ladeprogramm liest, muss sie einen Fehler melden.
+
+Begründung: Alle Programme auf dem Computer teilen sich das angewählte Ladeprogramm und bekommen alle Antworten. Ohne das könnte die Bibliothek ein Ladeprogramm prüfen und ein anderes starten.
+
+Kommentar: [Claude] Nach dem Review der ersten Version ergänzt.
 <<<
 RELATIONS:
 - TYPE: Parent

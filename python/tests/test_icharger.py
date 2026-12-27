@@ -43,7 +43,7 @@ def test_changes_a_program_and_works_as_a_power_supply(simulated):
 
 def test_lists_slots_and_programs(simulated):
     charger = icharger.Charger.simulated(simulated, "browse")
-    assert charger.slots() == list(range(10))
+    assert charger.slots() == list(range(11))
     assert [program.name for program in charger.programs()][:2] == ["LiPo", "LiIo"]
     assert "chemistry=" in repr(charger.program(0))
 
@@ -102,3 +102,5 @@ def test_no_charger_connected():
         pytest.skip("a charger is connected")
     with pytest.raises(icharger.ChargerConnectionError, match="no iCharger found"):
         icharger.Charger.open()
+    with pytest.raises(icharger.ChargerConnectionError, match="no iCharger found"):
+        icharger.force_stop()

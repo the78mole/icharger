@@ -86,7 +86,7 @@ jobs:
         # nextest skips them.
         run: cargo test --locked --doc
       - name: Without USB
-        run: cargo test --locked --no-default-features --lib
+        run: cargo test --locked -p icharger --no-default-features --lib
       - name: Coverage of the Rust tests
         if: ${{ !cancelled() }}
         run: |

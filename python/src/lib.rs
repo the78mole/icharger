@@ -27,9 +27,11 @@ create_exception!(
 fn error(error: core::Error) -> PyErr {
     let text = error.to_string();
     match error {
-        core::Error::NotFound | core::Error::SeveralFound(_) | core::Error::Usb(_) | core::Error::Timeout => {
-            ChargerConnectionError::new_err(text)
-        }
+        core::Error::NotFound
+        | core::Error::SeveralFound(_)
+        | core::Error::InUse(_)
+        | core::Error::Usb(_)
+        | core::Error::Timeout => ChargerConnectionError::new_err(text),
         _ => ChargerError::new_err(text),
     }
 }
@@ -133,7 +135,7 @@ struct Measurement {
     power: f64,
     capacity: f64,
     internal_temperature: f64,
-    external_temperature: f64,
+    external_temperature: Option<f64>,
     cell_voltages: Vec<f64>,
     cell_resistances: Vec<f64>,
 }
@@ -394,10 +396,6 @@ impl Charger {
         self.call(py, |charger| charger.start_power_supply(slot, voltage, current))
     }
 
-    fn modify_running(&self, py: Python<'_>, voltage: f64, current: f64) -> PyResult<()> {
-        self.call(py, |charger| charger.modify_running(voltage, current))
-    }
-
     fn stop(&self, py: Python<'_>) -> PyResult<()> {
         self.call(py, core::Charger::stop)
     }
@@ -455,6 +453,12 @@ fn list_devices(py: Python<'_>) -> PyResult<Vec<String>> {
     py.detach(core::list_devices).map_err(error)
 }
 
+#[pyfunction]
+#[pyo3(signature = (path = None))]
+fn force_stop(py: Python<'_>, path: Option<&str>) -> PyResult<()> {
+    py.detach(|| core::force_stop(path)).map_err(error)
+}
+
 #[pymodule]
 fn icharger(module: &Bound<'_, PyModule>) -> PyResult<()> {
     let py = module.py();
@@ -468,5 +472,6 @@ fn icharger(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<Measurement>()?;
     module.add_class::<InputLimits>()?;
     module.add_class::<Program>()?;
-    module.add_function(wrap_pyfunction!(list_devices, module)?)
+    module.add_function(wrap_pyfunction!(list_devices, module)?)?;
+    module.add_function(wrap_pyfunction!(force_stop, module)?)
 }

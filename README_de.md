@@ -95,6 +95,12 @@ Ohne das Feature `hid` enthält die Bibliothek nur das simulierte Ladegerät.
 - Werte außerhalb der Nenndaten des Modells oder des Bereichs der Zellchemie
   werden abgelehnt.
 - Ein unbekanntes Modell lässt sich nur lesen.
+- Stoppen wartet, bis das Ladegerät meldet, dass es gestoppt hat, und
+  scheitert sonst.
+- Zu einem Ladegerät kann nur eine Verbindung gleichzeitig offen sein. Ein
+  Ladegerät, das ein anderes Programm benutzt, stoppt `icharger.force_stop()`.
+  Programme ohne diese Bibliothek, zum Beispiel DataExplorer, kennen die Sperre
+  nicht. Schließe sie vorher.
 
 Den angeschlossenen Akku prüft das Ladegerät nach dem Start selbst. Frage also
 mit `status()` nach, ob das Programm wirklich läuft.
