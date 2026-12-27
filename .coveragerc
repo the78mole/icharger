@@ -1,0 +1,7 @@
+# Coverage of the tools, see README.md.
+[run]
+source =
+    tools
+
+[html]
+title = icharger: Test-Coverage Python

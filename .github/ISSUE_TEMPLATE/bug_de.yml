@@ -1,0 +1,49 @@
+name: Fehler melden (Deutsch)
+description: Etwas funktioniert nicht oder nicht wie beschrieben.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Was ist passiert?
+      description: Was hast du getan, was hast du erwartet, was ist stattdessen geschehen?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Schritte zum Nachstellen
+      description: >-
+        Issues und Anhänge sind öffentlich. Hänge nichts Vertrauliches an.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version von icharger
+      description: Der Befehl "pip show icharger" zeigt sie an.
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: Betriebssystem
+      options:
+        - Linux (x86_64)
+        - Linux (aarch64)
+        - Windows
+        - macOS (Apple Silicon)
+        - macOS (Intel)
+    validations:
+      required: true
+  - type: input
+    id: instruments
+    attributes:
+      label: Ladegerät
+      description: Modell und Firmware, oder \"simuliert\".
+  - type: textarea
+    id: messages
+    attributes:
+      label: Meldungen
+      description: Fehlermeldung und bei Python der Traceback.
+      render: text

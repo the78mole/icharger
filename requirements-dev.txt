@@ -1,0 +1,9 @@
+# Builds the Python package.
+maturin==1.17.1
+# Tools for tests.
+pytest==9.2.0
+coverage==7.18.1
+# Checks python/icharger.pyi against the package.
+mypy==2.5.0
+# Reads the JUnit files for the overview page (tools/build_site.py).
+defusedxml==0.7.1

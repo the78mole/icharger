@@ -1,0 +1,145 @@
+[DOCUMENT]
+MID: 1d9ea89211d641f69de91d3d42eb77dd
+TITLE: icharger: Charging and power supply
+UID: IC-SYS-CHG
+VERSION: @GIT_VERSION (Git branch: @GIT_BRANCH)
+DATE: @GIT_COMMIT_DATETIME
+PREFIX: CHG-
+OPTIONS:
+  ENABLE_MID: True
+  VIEW_STYLE: Table
+  NODE_IN_TOC: True
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @icharger
+
+[TEXT]
+MID: b6a85359f3824b6e88a222e2ae2c333d
+STATEMENT: >>>
+This document describes what the library does with the charger.
+<<<
+COMMENT: >>>
+[DE] Dieses Dokument beschreibt, was die Bibliothek mit dem Ladegerät tut.
+<<<
+
+[REQUIREMENT]
+MID: dbe62848422b427a876b7db031be96da
+UID: CHG-001
+STATUS: Proposed
+STAGE: Base
+TITLE: Start and stop programs
+STATEMENT: >>>
+The library must start the programs of the charger for charging, storing, discharging, cycling and balancing, and stop them.
+<<<
+COMMENT: >>>
+[Claude] Proposed with the first version of the library.
+<<<
+COMMENT: >>>
+[DE] Programme starten und stoppen
+
+Aussage: Die Bibliothek muss die Programme des Ladegeräts zum Laden, Lagern, Entladen, Zyklen und Balancieren starten und stoppen.
+
+Kommentar: [Claude] Mit der ersten Version der Bibliothek vorgeschlagen.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: UR-001
+
+[REQUIREMENT]
+MID: 8a66de177c0842df9b3ad84cd3b324f6
+UID: CHG-002
+STATUS: Proposed
+STAGE: Base
+TITLE: Read measurements and state
+STATEMENT: >>>
+The library must read voltages, current, charge, temperatures, cell voltages and cell resistances, and whether a program runs or ended with an error. An error must have a text.
+<<<
+COMMENT: >>>
+[Claude] Proposed with the first version of the library.
+<<<
+COMMENT: >>>
+[DE] Messwerte und Zustand lesen
+
+Aussage: Die Bibliothek muss Spannungen, Strom, Ladung, Temperaturen, Zellenspannungen und Zellenwiderstände lesen, und ob ein Programm läuft oder mit einem Fehler geendet hat. Ein Fehler muss einen Text haben.
+
+Kommentar: [Claude] Mit der ersten Version der Bibliothek vorgeschlagen.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: UR-001
+
+[REQUIREMENT]
+MID: 73caba196c2d45b6984cf9af1951f9ff
+UID: CHG-003
+STATUS: Proposed
+STAGE: Base
+TITLE: Read and change programs
+STATEMENT: >>>
+The library must read the programs stored in the charger. It must change currents, voltages per cell and the number of cells of a program and store them in the charger.
+<<<
+COMMENT: >>>
+[Claude] Proposed with the first version of the library.
+<<<
+COMMENT: >>>
+[DE] Programme lesen und ändern
+
+Aussage: Die Bibliothek muss die im Ladegerät gespeicherten Programme lesen. Sie muss Ströme, Spannungen pro Zelle und die Zellenzahl eines Programms ändern und im Ladegerät speichern.
+
+Kommentar: [Claude] Mit der ersten Version der Bibliothek vorgeschlagen.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: UR-001
+
+[REQUIREMENT]
+MID: 6883ed6159de44abbbd60e67cce1cb74
+UID: PSU-001
+STATUS: Proposed
+STAGE: Base
+TITLE: Operate as a power supply
+STATEMENT: >>>
+The library must start the charger as a power supply with a given voltage and current.
+<<<
+COMMENT: >>>
+[Claude] Proposed with the first version of the library.
+<<<
+COMMENT: >>>
+[DE] Als Netzteil betreiben
+
+Aussage: Die Bibliothek muss das Ladegerät mit gegebener Spannung und gegebenem Strom als Netzteil starten.
+
+Kommentar: [Claude] Mit der ersten Version der Bibliothek vorgeschlagen.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: UR-002
+- TYPE: Parent
+  VALUE: UR-004
+
+[REQUIREMENT]
+MID: 2a141c4c240547d798e9517c5789c5c0
+UID: PSU-002
+STATUS: Proposed
+STAGE: Later
+TITLE: Change values while the output is on
+STATEMENT: >>>
+The library should change voltage and current while the output is on.
+<<<
+RATIONALE: >>>
+Ramps need this. The protocol describes an order for it, but nobody is known to have tried it.
+<<<
+COMMENT: >>>
+[Claude] Proposed with the first version of the library.
+<<<
+COMMENT: >>>
+[DE] Werte bei eingeschaltetem Ausgang ändern
+
+Aussage: Die Bibliothek sollte Spannung und Strom ändern, während der Ausgang eingeschaltet ist.
+
+Begründung: Rampen brauchen das. Das Protokoll beschreibt dafür einen Befehl, es ist aber niemand bekannt, der ihn ausprobiert hat.
+
+Kommentar: [Claude] Mit der ersten Version der Bibliothek vorgeschlagen.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: UR-002

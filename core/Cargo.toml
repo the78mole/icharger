@@ -1,0 +1,25 @@
+[package]
+name = "icharger"
+version.workspace = true
+edition = "2021"
+rust-version = "1.88"
+description = "Driver for Junsi iCharger X6 and X12 battery chargers over USB"
+license = "MIT"
+repository = "https://github.com/the78mole/icharger"
+keywords = ["icharger", "junsi", "battery", "charger", "usb"]
+categories = ["hardware-support"]
+
+[features]
+default = ["hid"]
+# Access to real chargers. Without it, only the simulated charger is left.
+hid = ["dep:hidapi"]
+
+[dependencies]
+thiserror = "2"
+
+# On Linux without the C libraries libudev and libusb.
+[target.'cfg(target_os = "linux")'.dependencies]
+hidapi = { version = "2.6", default-features = false, features = ["linux-native-basic-udev"], optional = true }
+
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+hidapi = { version = "2.6", optional = true }

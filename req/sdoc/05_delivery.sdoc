@@ -1,0 +1,184 @@
+[DOCUMENT]
+MID: 9f3c86aaebb44dca80ba94de8c8731a5
+TITLE: icharger: Delivery and project page
+UID: IC-SYS-DEL
+VERSION: @GIT_VERSION (Git branch: @GIT_BRANCH)
+DATE: @GIT_COMMIT_DATETIME
+PREFIX: DEL-
+OPTIONS:
+  ENABLE_MID: True
+  VIEW_STYLE: Table
+  NODE_IN_TOC: True
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @icharger
+
+[TEXT]
+MID: 3b651cfc2d9941308440b6eebc0a169f
+STATEMENT: >>>
+This document describes how the library reaches the user and what the project page on GitHub Pages shows. The tools for this live in ``tools/`` and run in the ``Build`` workflow.
+<<<
+COMMENT: >>>
+[DE] Dieses Dokument beschreibt, wie die Bibliothek zum Nutzer kommt und was die Projektseite auf GitHub Pages zeigt. Die Werkzeuge dazu liegen in ``tools/`` und laufen im Workflow ``Build``.
+<<<
+
+[REQUIREMENT]
+MID: 977b49b18aa0471392203811a289649f
+UID: DEL-001
+STATUS: Proposed
+STAGE: Base
+TITLE: Packages in the release
+STATEMENT: >>>
+Every release must contain the package for Python for every platform from [LINK: API-002].
+<<<
+COMMENT: >>>
+[Claude] Proposed with the first version of the library.
+<<<
+COMMENT: >>>
+[DE] Pakete im Release
+
+Aussage: Jedes Release muss das Paket für Python für jede Plattform aus [LINK: API-002] enthalten.
+
+Kommentar: [Claude] Mit der ersten Version der Bibliothek vorgeschlagen.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: UR-003
+
+[REQUIREMENT]
+MID: d1413667759648c093c749adba2b531a
+UID: DEL-002
+STATUS: Proposed
+STAGE: Base
+TITLE: New version for every state
+STATEMENT: >>>
+Every state on ``main`` must result in a new version, computed from the commit messages. The packages must carry this version.
+<<<
+COMMENT: >>>
+[Claude] Taken over from DenLab.
+<<<
+COMMENT: >>>
+[DE] Neue Version für jeden Stand
+
+Aussage: Jeder Stand auf ``main`` muss eine neue Version ergeben, berechnet aus den Commit-Nachrichten. Die Pakete müssen diese Version tragen.
+
+Kommentar: [Claude] Aus DenLab übernommen.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: UR-003
+
+[REQUIREMENT]
+MID: 189a4a0d20304ab78e0e94b9239bb1ab
+UID: DEL-003
+STATUS: Proposed
+STAGE: Base
+TITLE: Licenses
+STATEMENT: >>>
+All components must have a license that fits the MIT license. Every package must contain the license texts of its components.
+<<<
+COMMENT: >>>
+[Claude] Taken over from DenLab.
+<<<
+COMMENT: >>>
+[DE] Lizenzen
+
+Aussage: Alle Bestandteile müssen eine Lizenz haben, die zur MIT-Lizenz passt. Jedes Paket muss die Lizenztexte seiner Bestandteile enthalten.
+
+Kommentar: [Claude] Aus DenLab übernommen.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: UR-003
+
+[REQUIREMENT]
+MID: c861f61d79ec4553a3fe54f5dcfdae90
+UID: DEL-010
+STATUS: Proposed
+STAGE: Base
+TITLE: Overview page
+STATEMENT: >>>
+The start page on GitHub Pages must show key figures and lead to the requirements, the test report and the test coverage.
+<<<
+COMMENT: >>>
+[Claude] Taken over from DenLab.
+<<<
+COMMENT: >>>
+[DE] Übersichtsseite
+
+Aussage: Die Startseite auf GitHub Pages muss Kennzahlen zeigen und zu den Anforderungen, zum Testbericht und zur Testabdeckung führen.
+
+Kommentar: [Claude] Aus DenLab übernommen.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: UR-003
+
+[REQUIREMENT]
+MID: 55bf575b947446c289d94cdb54866a7a
+UID: DEL-011
+STATUS: Proposed
+STAGE: Base
+TITLE: Implementation status
+STATEMENT: >>>
+The overview page must show how many requirements have which status and how many are referenced in the code.
+<<<
+COMMENT: >>>
+[Claude] Taken over from DenLab.
+<<<
+COMMENT: >>>
+[DE] Stand der Umsetzung
+
+Aussage: Die Übersichtsseite muss zeigen, wie viele Anforderungen welchen Status haben und wie viele im Code referenziert sind.
+
+Kommentar: [Claude] Aus DenLab übernommen.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: UR-003
+
+[REQUIREMENT]
+MID: 9917bab7a2ce43a08400e1a45333f7d4
+UID: DEL-012
+STATUS: Proposed
+STAGE: Base
+TITLE: Test report
+STATEMENT: >>>
+The overview page must lead to a report with the result of every test.
+<<<
+COMMENT: >>>
+[Claude] Taken over from DenLab.
+<<<
+COMMENT: >>>
+[DE] Testbericht
+
+Aussage: Die Übersichtsseite muss zu einem Bericht mit dem Ergebnis jedes Tests führen.
+
+Kommentar: [Claude] Aus DenLab übernommen.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: UR-003
+
+[REQUIREMENT]
+MID: 7f6d400291614725a08bfc9583bfe63c
+UID: DEL-013
+STATUS: Proposed
+STAGE: Base
+TITLE: Missing inputs
+STATEMENT: >>>
+If a test report or a coverage is missing, the overview page must say so and still be built.
+<<<
+COMMENT: >>>
+[Claude] Taken over from DenLab.
+<<<
+COMMENT: >>>
+[DE] Fehlende Eingaben
+
+Aussage: Fehlt ein Testbericht oder eine Testabdeckung, muss die Übersichtsseite das nennen und trotzdem gebaut werden.
+
+Kommentar: [Claude] Aus DenLab übernommen.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: UR-003
