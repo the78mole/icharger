@@ -4,14 +4,15 @@ What this library knows about the iCharger X6 and X12, and how it is known:
 
 - **Document:** "iCharger MODBUS Protocol (V2.1)" by Junsi, written for the
   4010 DUO. The X12 uses the same layout with further fields at the end.
-- **X12:** read from an X12 with the firmware 2.0.9 on 2026-12-27.
+- **X12:** read from an X12 with the firmware 2.0.9 on 2026-12-27, and one test
+  of the power supply on 2026-12-28 at 5 V and 1 A without a load.
 - **DataExplorer:** facts from reading the source code of
   [DataExplorer](https://savannah.nongnu.org/projects/dataexplorer/). It is
   under the GPL, so no code was taken over.
 - **Manual:** manual of the X6 (V1.0.3).
 - **Assumed:** likely, but nobody has checked it.
 
-Nothing that starts or changes a program was tried on a real charger yet.
+No battery was charged or discharged with this library yet.
 
 ## USB
 
@@ -60,11 +61,11 @@ The X12 has 12 registers here, the 4010 DUO one more for its second output.
 
 | Register | Content | Unit |
 | --- | --- | --- |
-| 0, 1 | Timestamp | ms (assumed) |
+| 0, 1 | Timestamp since the start | ms, in steps of 1000 (X12) |
 | 2, 3 | Power | not used here, unit unknown |
 | 4 | Current, with sign | 10 mA (assumed, as in the programs) |
 | 5 | Input voltage | mV (X12) |
-| 6 | Output voltage | mV (assumed) |
+| 6 | Output voltage | mV (X12) |
 | 7, 8 | Charge, with sign | mAh (assumed) |
 | 9, 10 | Internal and external temperature | 0.1 °C or °F, as set (X12) |
 | 11 to 26 | Cell voltages | mV (assumed) |
@@ -81,8 +82,8 @@ The X12 has 12 cells and fills the places for the cells 13 to 16 with 3904.
 The upper byte of the error is its number in the manual, the lower one is not
 described. "03XX" is `0303`, "11XX" is `0Bxx`. The X12 showed "Output Overvoltage" while
 it reported `0400`. An error stays after its cause is gone, together with its
-bit in the state and the message on the display (X12), probably until the next
-start (assumed).
+bit in the state and the message on the display. A new start does not clear it
+either: `0500` was reported during a whole run of the power supply (X12).
 
 ## Orders, function 10, from 0x8000
 
@@ -97,21 +98,29 @@ start (assumed).
 | 0x8006 | Limit of the voltage for "modify", unit assumed as mV |
 
 - **Start:** one write from 0x8000 with operation, slot, 0, `55AA`, 1
-  (DataExplorer).
-- **Stop:** one write from 0x8002 with 0, `55AA`, 0 (DataExplorer).
+  (DataExplorer, X12).
+- **Stop:** one write from 0x8002 with 0, `55AA`, 0 (DataExplorer, X12). The state
+  reported the end after about 0.2 s (X12).
 - **Read a program:** write its slot to 0x8001, then read it from 0x8C00.
   0x8001 can be read back (X12).
 - **Store a program:** select its slot with 0x8001, write all registers from
-  0x8C00, then one write from 0x8003 with `55AA`, 5 (DataExplorer). With one
+  0x8C00, then one write from 0x8003 with `55AA`, 5 (DataExplorer, X12). With one
   write from 0x8001 with slot, 0, `55AA`, 5, the X12 confirmed everything but
   stored nothing (X12). Selecting another program and then this one again loads
   what is stored (assumed). DataExplorer refuses to change the programs 0 to 9,
-  which are built in.
+  which are built in, but it works (X12, slot 9).
 - **Lock again:** the charger keeps `55AA` and the order after it was carried
   out (X12), so write 0 to 0x8003 afterwards (DataExplorer).
 - **Power supply:** the operation "charge" with a program of the type "Power"
   (DataExplorer). The same order with a program for a battery charges, so the
   type decides everything.
+
+**Power supply without a load (X12, 5 V, 1 A):** the voltage starts to rise about
+1 s after the start and reaches 5 V after about 2.5 s without going above it.
+The run status was 2, 45 and then 46, the control status rose during the ramp.
+After the stop, the run status is 1 and the voltage falls slowly by itself: 3.4 V
+after 5 s, below 0.1 V after about a minute. So "stopped" does not mean that
+there is no voltage at the output.
 
 No sign was found that the charger stops by itself when USB is lost.
 
@@ -143,6 +152,7 @@ which is room for 32 slots.
 | 2 to 39 | Name | |
 | 40 | Capacity, 32 bits | mAh (X12) |
 | 53 | Allowed operations: bit 0 charge, 2 storage, 3 discharge, 4 cycle, 5 balance. The X12 sets all bits in every program (X12), so the library also goes by the chemistry (assumed from the manual). | |
+| 59 | One more after a start, probably a counter (X12) | |
 | 61 | Type, see below | |
 | 62, 63, 64 | Cells for lithium, NiMH and NiCd, lead. 0: found by the charger (assumed) | |
 | 98, 100 | Charge current, discharge current | 10 mA (X12) |
@@ -169,8 +179,7 @@ the program with that name, the voltages match the defaults in the manual):
 
 ## What is still to be found out
 
-- Whether starting, stopping and storing work as described, and how long the
-  charger still reports "running" after an order to stop.
+- Whether charging, discharging and balancing a battery work as described.
 - Whether selecting a program over USB changes what a start on the charger
   itself uses. The library leaves the last program it read selected.
 - The signs and units marked as assumed.

@@ -62,7 +62,7 @@ class Ratings:
 @final
 class Status:
     running: bool
-    #: The last error. It stays until the next start.
+    #: The last error. It may be an old one, even while a program runs.
     error_code: int | None
     error: str | None
     #: The charger waits for an answer to a question on its display.
@@ -75,7 +75,7 @@ class Status:
 class Measurement:
     """Values read within a few milliseconds, not strictly at the same moment."""
 
-    #: Counter of the charger, unit not documented.
+    #: Time since the start in ms. An X12 counts in steps of 1000.
     timestamp: int
     input_voltage: float
     output_voltage: float
@@ -211,7 +211,10 @@ class Charger:
         """
 
     def stop(self) -> None:
-        """Stops whatever runs and waits until the charger reports that."""
+        """Stops whatever runs and waits until the charger reports that.
+
+        Without a load, the voltage at the output then falls only slowly.
+        """
 
 def list_devices() -> list[str]:
     """Paths of all chargers on USB."""

@@ -12,9 +12,9 @@ Treiber für Ladegeräte der Reihe Junsi iCharger X über USB, für Rust und
 Python. Er liest Messwerte, verwaltet Programme, startet und stoppt das Laden
 und nutzt das Ladegerät als Netzteil.
 
-**Stand:** In Entwicklung. Das Lesen ist an einem X12 geprüft. Starten, Stoppen
-und das Ändern von Programmen funktionieren bisher nur mit dem simulierten
-Ladegerät und sind an einem echten **noch nicht ausprobiert**. Der X6 ist
+**Stand:** In Entwicklung. An einem X12 geprüft: Lesen, ein Programm ändern sowie das
+Netzteil mit 5 V ohne Last starten und stoppen. **Laden und alles andere mit
+einem Akku ist an einem echten Ladegerät noch nicht ausprobiert.** Der X6 ist
 vorbereitet, aber nicht getestet.
 
 > [!WARNING]
@@ -96,7 +96,7 @@ Ohne das Feature `hid` enthält die Bibliothek nur das simulierte Ladegerät.
   werden abgelehnt.
 - Ein unbekanntes Modell lässt sich nur lesen.
 - Stoppen wartet, bis das Ladegerät meldet, dass es gestoppt hat, und
-  scheitert sonst.
+  scheitert sonst. Ohne Last sinkt die Spannung am Ausgang danach nur langsam.
 - Zu einem Ladegerät kann nur eine Verbindung gleichzeitig offen sein. Ein
   Ladegerät, das ein anderes Programm benutzt, stoppt `icharger.force_stop()`.
   Programme ohne diese Bibliothek, zum Beispiel DataExplorer, kennen die Sperre

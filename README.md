@@ -12,9 +12,10 @@ Driver for Junsi iCharger battery chargers of the X series over USB, for Rust
 and Python. It reads measurements, manages programs, starts and stops
 charging, and uses the charger as a power supply.
 
-**Status:** In development. Reading was checked on an X12. Starting, stopping
-and changing programs so far only work with the simulated charger and were
-**not tried on a real one yet**. The X6 is prepared, but not tested.
+**Status:** In development. Checked on an X12: reading, changing a program, and
+starting and stopping the power supply at 5 V without a load. **Charging and all
+other operations with a battery were not tried on a real charger yet.** The X6
+is prepared, but not tested.
 
 > [!WARNING]
 > Lithium batteries can catch fire when they are charged with wrong settings.
@@ -94,7 +95,7 @@ Without the feature `hid`, the library contains only the simulated charger.
   refused.
 - An unknown model can only be read.
 - Stopping waits until the charger reports that it has stopped, and fails
-  otherwise.
+  otherwise. Without a load, the voltage at the output then falls only slowly.
 - Only one connection to a charger can be open at a time. To stop a charger that
   another program uses, call `icharger.force_stop()`. Programs that do not use
   this library, such as DataExplorer, do not know this lock. Close them first.

@@ -101,8 +101,8 @@ pub struct DeviceInfo {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Status {
     pub running: bool,
-    /// The last error. It stays until the next start, so it does not mean that
-    /// something is wrong now.
+    /// The last error. It says nothing about the present: the X12 also reports
+    /// an old one while a power supply runs without any trouble.
     pub error: Option<RunError>,
     /// The charger waits for an answer to a question on its display.
     pub dialog: bool,
@@ -121,7 +121,7 @@ pub struct Status {
 /// other models, see docs/protocol.md.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Measurement {
-    /// Counter of the charger, unit not documented.
+    /// Time since the start in ms. An X12 counts in steps of 1000.
     pub timestamp: u32,
     pub input_voltage: f64,
     pub output_voltage: f64,
@@ -446,6 +446,9 @@ impl Charger {
 
     /// Stops whatever runs and waits until the charger reports that it has
     /// stopped. Fails with [`Error::StillRunning`] if it does not.
+    ///
+    /// The output may still have a voltage: without a load, that of an X12 fell
+    /// from 5 V to 3.4 V in 5 s. [`Charger::measure`] shows it.
     pub fn stop(&mut self) -> Result<()> {
         self.require(Access::Control)?;
         let mut result = Err(Error::StillRunning);

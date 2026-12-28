@@ -297,7 +297,9 @@ impl State {
             }
             self.selected = slot;
         }
-        if range.contains(&4) && self.control[3] == control::UNLOCK {
+        // An X12 stored nothing when the order also named the slot.
+        let ignored = range.contains(&1) && self.control[4] == control::SAVE_PROGRAM;
+        if range.contains(&4) && self.control[3] == control::UNLOCK && !ignored {
             self.order(self.control[4]);
         }
         Ok(())
@@ -320,7 +322,6 @@ impl State {
         };
         self.moved = 0.0;
         self.seconds = 0.0;
-        self.error = 0;
         if program.chemistry != Chemistry::PowerSupply {
             let Some(battery) = &self.battery else {
                 return self.fail(NO_BATTERY);

@@ -207,7 +207,10 @@ fn reports_errors_of_the_charger() {
     charger
         .start(&StartRequest::new(Operation::Charge, 0, Chemistry::LiPo))
         .unwrap();
-    assert_eq!(charger.status().unwrap().error, None);
+    // Like an X12, it still reports the old error.
+    let status = charger.status().unwrap();
+    assert!(status.running);
+    assert_eq!(status.error.unwrap().number(), 13);
     simulated.disconnect_battery();
     assert_eq!(charger.status().unwrap().error.unwrap().number(), 20);
 }
