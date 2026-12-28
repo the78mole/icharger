@@ -101,9 +101,14 @@ start (assumed).
 - **Stop:** one write from 0x8002 with 0, `55AA`, 0 (DataExplorer).
 - **Read a program:** write its slot to 0x8001, then read it from 0x8C00.
   0x8001 can be read back (X12).
-- **Store a program:** write the changed registers from 0x8C00, then one write
-  from 0x8001 with slot, 0, `55AA`, 5 (assumed from the document). Selecting
-  another program and then this one again loads what is stored (assumed).
+- **Store a program:** select its slot with 0x8001, write all registers from
+  0x8C00, then one write from 0x8003 with `55AA`, 5 (DataExplorer). With one
+  write from 0x8001 with slot, 0, `55AA`, 5, the X12 confirmed everything but
+  stored nothing (X12). Selecting another program and then this one again loads
+  what is stored (assumed). DataExplorer refuses to change the programs 0 to 9,
+  which are built in.
+- **Lock again:** the charger keeps `55AA` and the order after it was carried
+  out (X12), so write 0 to 0x8003 afterwards (DataExplorer).
 - **Power supply:** the operation "charge" with a program of the type "Power"
   (DataExplorer). The same order with a program for a battery charges, so the
   type decides everything.

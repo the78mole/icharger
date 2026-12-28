@@ -358,7 +358,7 @@ impl Charger {
         let before = self.read_slot(slot)?;
         let after = before.changed(slot, change, &ratings)?;
         if after != before {
-            let stored = self.store(slot, &after.differences(&before));
+            let stored = self.store(&after);
             // Loading it again shows what is really stored. After an error, it
             // also drops changes that were not stored.
             let found = self.read_slot(slot);
@@ -373,14 +373,22 @@ impl Charger {
         after.decode(slot)
     }
 
-    fn store(&mut self, slot: u8, differences: &[(u16, Vec<u16>)]) -> Result<()> {
-        for (first, values) in differences {
-            self.write(program::BASE + first, values.clone())?;
+    /// Stores into the slot that was read last. The order does not name the
+    /// slot again: an X12 confirmed such an order, but stored nothing.
+    fn store(&mut self, program: &ProgramData) -> Result<()> {
+        for (first, values) in program.pieces() {
+            self.write(program::BASE + first, values)?;
         }
-        self.write(
-            control::SLOT,
-            vec![slot.into(), CHANNEL, control::UNLOCK, control::SAVE_PROGRAM],
-        )
+        self.order(control::LOCK, vec![control::UNLOCK, control::SAVE_PROGRAM])
+    }
+
+    /// Sends an order in one write, so that nothing can come in between, and
+    /// locks again. The charger does not do that itself.
+    fn order(&mut self, address: u16, values: Vec<u16>) -> Result<()> {
+        self.write(address, values)?;
+        // The order was carried out, whether this succeeds or not.
+        let _ = self.write(control::LOCK, vec![control::LOCKED]);
+        Ok(())
     }
 
     /// Starts a program with a battery. The charger then checks the battery
@@ -452,7 +460,7 @@ impl Charger {
     }
 
     fn try_to_stop(&mut self) -> Result<()> {
-        self.write(control::CHANNEL, vec![CHANNEL, control::UNLOCK, control::STOP])?;
+        self.order(control::CHANNEL, vec![CHANNEL, control::UNLOCK, control::STOP])?;
         let deadline = Instant::now() + STOP_TIME;
         while self.status_word()? & device::RUNNING != 0 {
             if Instant::now() >= deadline {
@@ -477,9 +485,8 @@ impl Charger {
         Ok(program)
     }
 
-    /// Everything in one write, so that nothing can come in between.
     fn run(&mut self, operation: Operation, slot: u8) -> Result<()> {
-        self.write(
+        self.order(
             control::OPERATION,
             vec![operation.code(), slot.into(), CHANNEL, control::UNLOCK, control::RUN],
         )

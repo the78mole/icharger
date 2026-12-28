@@ -231,7 +231,7 @@ fn changes_are_stored_and_checked() {
         simulated
             .writes()
             .iter()
-            .filter(|(_, values)| values.last() == Some(&5) && values.len() == 4)
+            .filter(|(address, values)| *address == 0x8003 && values[..] == [0x55AA, 5])
             .count()
     };
     assert_eq!(saved(&simulated), 1);
@@ -600,7 +600,7 @@ fn request(packet: &Packet) -> (u8, u16, u16) {
 }
 
 const ORDER_TO_STOP: (u8, u16, u16) = (0x10, 0x8002, 3);
-const ORDER_TO_SAVE: (u8, u16, u16) = (0x10, 0x8001, 4);
+const ORDER_TO_SAVE: (u8, u16, u16) = (0x10, 0x8003, 2);
 
 fn start_with_battery(simulated: &SimulatedCharger, charger: &mut Charger) {
     simulated.connect_battery(3, 3.7, 5.0).unwrap();
@@ -728,7 +728,7 @@ fn a_stored_program_outside_the_limits_does_not_start() {
     };
     // 4.5 V per cell (0x1194) at byte 80 of the first program, then save it.
     write(&[10, 0x30, 0x10, 0x8C, 40, 0, 1, 2, 0x11, 0x94]);
-    write(&[16, 0x30, 0x10, 0x80, 0x01, 0, 4, 8, 0, 0, 0, 0, 0x55, 0xAA, 0, 5]);
+    write(&[12, 0x30, 0x10, 0x80, 0x03, 0, 2, 4, 0x55, 0xAA, 0, 5]);
     let error = charger
         .start(&StartRequest::new(Operation::Charge, 0, Chemistry::LiPo))
         .unwrap_err();

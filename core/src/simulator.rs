@@ -300,7 +300,6 @@ impl State {
         if range.contains(&4) && self.control[3] == control::UNLOCK {
             self.order(self.control[4]);
         }
-        self.control[3..5].fill(0);
         Ok(())
     }
 

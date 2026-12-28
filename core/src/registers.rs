@@ -44,8 +44,11 @@ pub mod control {
     pub const OPERATION: u16 = 0x8000;
     pub const SLOT: u16 = 0x8001;
     pub const CHANNEL: u16 = 0x8002;
+    pub const LOCK: u16 = 0x8003;
 
     pub const UNLOCK: u16 = 0x55AA;
+    /// Every other value locks.
+    pub const LOCKED: u16 = 0;
 
     pub const STOP: u16 = 0;
     pub const RUN: u16 = 1;

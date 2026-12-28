@@ -382,26 +382,13 @@ impl ProgramData {
         Ok(())
     }
 
-    /// Registers that differ, as first register and values, in pieces that
-    /// fit into one write.
-    pub fn differences(&self, other: &ProgramData) -> Vec<(u16, Vec<u16>)> {
-        let mut pieces: Vec<(u16, Vec<u16>)> = Vec::new();
-        for (at, (new, old)) in from_bytes(&self.bytes)
-            .into_iter()
-            .zip(from_bytes(&other.bytes))
-            .enumerate()
-        {
-            if new == old {
-                continue;
-            }
-            match pieces.last_mut() {
-                Some((first, values)) if usize::from(*first) + values.len() == at && values.len() < MAX_WRITE => {
-                    values.push(new);
-                }
-                _ => pieces.push((at as u16, vec![new])),
-            }
-        }
-        pieces
+    /// All registers, as first register and values, in pieces that fit into
+    /// one write.
+    pub fn pieces(&self) -> Vec<(u16, Vec<u16>)> {
+        (0..)
+            .step_by(MAX_WRITE)
+            .zip(from_bytes(&self.bytes).chunks(MAX_WRITE).map(<[u16]>::to_vec))
+            .collect()
     }
 }
 
@@ -493,13 +480,14 @@ mod tests {
         let changed: Vec<usize> = (0..192).filter(|at| before.bytes[*at] != after.bytes[*at]).collect();
         assert_eq!(changed, [185, 186]);
         // 12000 is 0x2EE0.
-        assert_eq!(after.differences(&before), [(92, vec![0xE000, 0x642E])]);
+        let pieces = after.pieces();
+        assert_eq!(pieces[3].0, 84);
+        assert_eq!(pieces[3].1[8..10], [0xE000, 0x642E]);
     }
 
     #[test]
-    fn long_changes_are_split() {
-        let before = ProgramData::new(vec![0; 96]);
-        let pieces = ProgramData::new(vec![1; 96]).differences(&before);
+    fn a_program_is_written_in_pieces() {
+        let pieces = ProgramData::new(vec![1; 96]).pieces();
         assert_eq!(
             pieces
                 .iter()
