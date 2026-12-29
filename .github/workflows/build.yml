@@ -200,7 +200,7 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
         run: python tools/set_version.py "$VERSION"
       - name: Build
-        uses: PyO3/maturin-action@3e2bdf6ba6453a61e649744019b8a2d906c7eb38 # v1.51.0
+        uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
         with:
           maturin-version: v1.17.1
           target: ${{ matrix.build }}
