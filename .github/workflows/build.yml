@@ -1,0 +1,378 @@
+# @relation(API-002, DEL-001, DEL-002, scope=file)
+
+name: Build
+
+# Tests the library and builds the packages.
+#
+# Pull request:  tests, licenses, packages for all platforms, requirements and
+#                overview page as artifacts. Nothing is published.
+# Push to main:  additionally new version, tag, release and GitHub Pages
+#                (overview page at the root, requirements under
+#                /requirements/, test report under /tests/, coverage under
+#                /coverage/).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Runs on main one after the other so that every run sees the tag of the previous one.
+# "max" lets all of them wait. With "single", GitHub cancels a waiting run as
+# soon as the next one arrives, and that state never gets a version.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  queue: ${{ github.ref == 'refs/heads/main' && 'max' || 'single' }}
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.semver.outputs.version }}
+      tag: ${{ steps.semver.outputs.version_tag }}
+      is_tagged: ${{ steps.semver.outputs.is_tagged }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # semantic-version needs the whole history and all tags.
+          fetch-depth: 0
+      - name: Compute version
+        id: semver
+        uses: paulhatch/semantic-version@5ae1354e589c5a67345fb2c6e65b025ff676d7c7 # v6.0.7
+        with:
+          tag_prefix: "v"
+          # Conventional Commits: "feat:" bumps the middle number, "!:" or
+          # "BREAKING CHANGE:" the first, everything else the last.
+          major_pattern: "/!:|BREAKING CHANGE:/"
+          minor_pattern: "/feat(\\(.+\\))?:/"
+          search_commit_body: true
+          version_format: "${major}.${minor}.${patch}"
+      - name: Show version
+        env:
+          VERSION: ${{ steps.semver.outputs.version }}
+          TYPE: ${{ steps.semver.outputs.version_type }}
+          PREVIOUS: ${{ steps.semver.outputs.previous_version }}
+        run: echo "Version ${VERSION} (${TYPE}), previously ${PREVIOUS}" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.15"
+      - name: Format and lints
+        run: |
+          rustup component add rustfmt clippy
+          cargo fmt --all -- --check
+          cargo clippy --workspace --locked --all-targets -- -D warnings
+      - name: Tools for test report and coverage (Rust)
+        uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
+        with:
+          tool: cargo-llvm-cov,cargo-nextest
+      - name: Rust tests
+        # nextest writes the JUnit file for the test report (profile "ci" in
+        # .config/nextest.toml), llvm-cov measures the coverage meanwhile.
+        run: |
+          rustup component add llvm-tools-preview
+          cargo llvm-cov nextest --locked --profile ci --no-report
+      - name: Examples in the documentation
+        # nextest skips them.
+        run: cargo test --locked --doc
+      - name: Without USB
+        run: cargo test --locked -p icharger --no-default-features --lib
+      - name: Coverage of the Rust tests
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p reports
+          cp target/nextest/ci/junit.xml reports/rust.xml
+          cargo llvm-cov report --html --output-dir reports/coverage-rust
+          cargo llvm-cov report --json --summary-only --output-path reports/coverage-rust.json
+      - name: Build package for Python
+        if: ${{ !cancelled() }}
+        run: |
+          python -m venv .venv
+          . .venv/bin/activate
+          pip install -r requirements-dev.txt
+          maturin develop --locked -m python/Cargo.toml
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+          echo "VIRTUAL_ENV=$PWD/.venv" >> "$GITHUB_ENV"
+      - name: Python tests
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p reports
+          pytest python/tests --junitxml=reports/python.xml
+          coverage run -m pytest tests --junitxml=reports/tools.xml
+      - name: Types match the package
+        if: ${{ !cancelled() }}
+        working-directory: python
+        run: python -m mypy.stubtest icharger --allowlist stubtest-allowlist.txt
+      - name: Coverage of the tools
+        if: ${{ !cancelled() }}
+        run: |
+          coverage html -d reports/coverage-python
+          coverage json -o reports/coverage-python.json
+          coverage report | tail -n 1 | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        # Also after failed tests, so that the overview page shows them.
+        if: ${{ !cancelled() }}
+        with:
+          name: test-reports
+          path: reports
+          if-no-files-found: warn
+          # A rerun replaces the reports of the previous attempt.
+          overwrite: true
+
+  licenses:
+    name: Licenses
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.15"
+      - name: Install all packages in Python
+        # The check reads the licenses of what is installed.
+        run: pip install -r requirements-dev.txt -r req/requirements.txt
+      - name: Check licenses
+        run: python tools/check_licenses.py
+      - name: Collect license texts
+        run: python tools/third_party_licenses.py THIRD-PARTY-LICENSES.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: third-party-licenses
+          path: THIRD-PARTY-LICENSES.txt
+          if-no-files-found: error
+          overwrite: true
+
+  wheels:
+    name: Wheels (${{ matrix.platform }})
+    needs: [version, licenses]
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-x86_64
+            os: ubuntu-latest
+            targets: x86_64-unknown-linux-gnu
+            build: x86_64
+          - platform: linux-aarch64
+            os: ubuntu-24.04-arm
+            targets: aarch64-unknown-linux-gnu
+            build: aarch64
+          - platform: windows-x86_64
+            os: windows-latest
+            targets: x86_64-pc-windows-msvc
+            build: x64
+          - platform: macos-universal
+            os: macos-latest
+            targets: aarch64-apple-darwin x86_64-apple-darwin
+            build: universal2-apple-darwin
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.15"
+      - name: Install Rust targets
+        shell: bash
+        env:
+          TARGETS: ${{ matrix.targets }}
+        run: rustup target add $TARGETS
+      - name: Tests
+        # The job "Tests" runs them on Linux x86_64. Access to USB differs on
+        # the others.
+        if: matrix.platform != 'linux-x86_64'
+        run: cargo test --locked
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: third-party-licenses
+          path: python
+      - name: Set version
+        shell: bash
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: python tools/set_version.py "$VERSION"
+      - name: Build
+        uses: PyO3/maturin-action@3e2bdf6ba6453a61e649744019b8a2d906c7eb38 # v1.51.0
+        with:
+          maturin-version: v1.17.1
+          target: ${{ matrix.build }}
+          manylinux: "2_28"
+          args: --release --locked --manifest-path python/Cargo.toml --out dist
+      - name: Check package
+        shell: bash
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          pip install "$(grep '^pytest==' requirements-dev.txt)" dist/*.whl
+          test "$(python -c 'from importlib.metadata import version; print(version("icharger"))')" = "$VERSION"
+          python -m zipfile -l dist/*.whl | grep THIRD-PARTY-LICENSES.txt
+          pytest python/tests
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: wheel-${{ matrix.platform }}
+          path: dist
+          if-no-files-found: error
+
+  requirements:
+    name: Requirements (StrictDoc)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.15"
+      - name: Install StrictDoc
+        run: pip install -r req/requirements.txt
+      - name: Export HTML
+        run: strictdoc export . --output-dir output
+      - name: Export single-file HTML
+        # The file loads Mermaid, MathJax and PlantUML from the CDN.
+        run: >
+          strictdoc export . --output-dir output
+          --formats html-single --html-single-libraries cdn
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: requirements-html
+          path: output/html
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: requirements-single
+          path: output/html-single/icharger.html
+          if-no-files-found: error
+
+  overview:
+    name: Overview page
+    needs: [version, test, requirements]
+    # Also runs after failed tests. The page then shows what failed or is
+    # missing.
+    if: ${{ !cancelled() && needs.requirements.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.15"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: requirements-html
+          path: strictdoc-html
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        # Missing if the job "Tests" aborted before uploading.
+        continue-on-error: true
+        with:
+          name: test-reports
+          path: reports
+      - name: Install tools
+        # Only the package the page needs, in the version from
+        # requirements-dev.txt.
+        run: pip install "$(grep '^defusedxml==' requirements-dev.txt)"
+      - name: Build page
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: >
+          python tools/build_site.py --strictdoc strictdoc-html
+          --junit "Rust (library)=reports/rust.xml"
+          --junit "Python (package)=reports/python.xml"
+          --junit "Python (tools)=reports/tools.xml"
+          --rust-coverage-json reports/coverage-rust.json
+          --rust-coverage-html reports/coverage-rust/html
+          --python-coverage-json reports/coverage-python.json
+          --python-coverage-html reports/coverage-python
+          --version "$VERSION" --commit "$GITHUB_SHA" --out site
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: site
+          path: site
+          if-no-files-found: error
+          overwrite: true
+
+  release:
+    name: Release
+    needs: [version, wheels, test, licenses, requirements]
+    # A rerun on a commit that already has a release does not create a
+    # second one.
+    if: >-
+      github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+      && needs.version.outputs.is_tagged != 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.version.outputs.tag }}
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: wheel-*
+          path: dist
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: requirements-single
+          path: req-single
+      - name: Create release
+        # gh creates the release as a draft, uploads the files and only then
+        # publishes it. If the upload fails, a draft without a tag remains.
+        # The next attempt removes it.
+        # GitHub answers with 403 if a newer commit on main has changed a workflow
+        # (the token may not tag such an old state). The next release then
+        # contains this state too.
+        run: |
+          if [ "$(gh release view "${TAG}" --json isDraft --jq .isDraft 2>/dev/null)" = "true" ]; then
+            gh release delete "${TAG}" --yes
+          fi
+          cp req-single/icharger.html "icharger-Requirements-${TAG}.html"
+          gh release create "${TAG}" \
+            --target "${GITHUB_SHA}" \
+            --title "icharger ${VERSION}" \
+            --generate-notes \
+            dist/*.whl \
+            "icharger-Requirements-${TAG}.html"
+
+  site:
+    name: Site for GitHub Pages
+    needs: [overview, release]
+    # Also runs if the release was skipped (rerun).
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+      && needs.overview.result == 'success'
+      && (needs.release.result == 'success' || needs.release.result == 'skipped')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          # Overview page with requirements, test report and coverage.
+          name: site
+          path: site
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
+        with:
+          path: site
+
+  pages:
+    name: GitHub Pages
+    needs: site
+    if: ${{ !cancelled() && needs.site.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5

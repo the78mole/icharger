@@ -1,0 +1,15 @@
+[workspace]
+resolver = "2"
+members = ["core", "python"]
+# `cargo build` alone builds only the library in Rust.
+default-members = ["core"]
+
+[workspace.package]
+# The published version comes from the commit messages, see
+# tools/set_version.py.
+version = "0.0.0"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

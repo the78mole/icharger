@@ -1,0 +1,30 @@
+[build-system]
+requires = ["maturin>=1.17,<2"]
+build-backend = "maturin"
+
+[project]
+name = "icharger"
+description = "Driver for Junsi iCharger X6 and X12 battery chargers over USB"
+readme = "README.md"
+license = "MIT"
+# The second one is written by tools/third_party_licenses.py for a release.
+license-files = ["LICENSE", "THIRD-PARTY-LICENSES*"]
+requires-python = ">=3.10"
+keywords = ["icharger", "junsi", "battery", "charger", "usb"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Rust",
+    "Topic :: Scientific/Engineering",
+]
+# maturin takes the version from Cargo.toml.
+dynamic = ["version"]
+
+[project.urls]
+Repository = "https://github.com/the78mole/icharger"
+
+[tool.maturin]
+features = ["pyo3/extension-module"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

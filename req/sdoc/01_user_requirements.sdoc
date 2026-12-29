@@ -1,0 +1,133 @@
+[DOCUMENT]
+MID: d8d910312f80460aa26d51d9f230f8b8
+TITLE: icharger: User requirements
+UID: IC-USER
+VERSION: @GIT_VERSION (Git branch: @GIT_BRANCH)
+DATE: @GIT_COMMIT_DATETIME
+PREFIX: UR-
+OPTIONS:
+  ENABLE_MID: True
+  VIEW_STYLE: Table
+  NODE_IN_TOC: True
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @icharger
+
+[TEXT]
+MID: e66066f0707845b88cf098c29b8352e0
+STATEMENT: >>>
+icharger is a driver for the battery chargers of the Junsi iCharger X series. This document describes what the user wants to achieve. The system requirements derive the behaviour of the library from it:
+
+- [LINK: IC-SYS-CHG]
+- [LINK: IC-SYS-SAF]
+- [LINK: IC-SYS-API]
+- [LINK: IC-SYS-DEL]
+<<<
+COMMENT: >>>
+[DE] icharger ist ein Treiber für die Ladegeräte der Reihe Junsi iCharger X. Dieses Dokument beschreibt, was der Nutzer erreichen will. Die Systemanforderungen leiten daraus das Verhalten der Bibliothek ab.
+<<<
+
+[REQUIREMENT]
+MID: cdfed88c09304e29bb6ab8ae93ecd196
+UID: UR-001
+STATUS: Agreed
+STAGE: Base
+TITLE: Charge batteries
+STATEMENT: >>>
+The user must be able to charge batteries with an iCharger from a program of their own. This is the main purpose of the library.
+<<<
+COMMENT: >>>
+Requested by the78mole on 27.12.2026.
+<<<
+COMMENT: >>>
+[DE] Akkus laden
+
+Aussage: Der Nutzer muss Akkus mit einem iCharger aus einem eigenen Programm laden können. Das ist der Hauptzweck der Bibliothek.
+
+Kommentar: Von the78mole am 27.12.2026 gewünscht.
+<<<
+
+[REQUIREMENT]
+MID: 77286af87f514d11bd5395b0faedf131
+UID: UR-002
+STATUS: Agreed
+STAGE: Base
+TITLE: Use as a power supply
+STATEMENT: >>>
+The user must be able to use the charger as a power supply.
+<<<
+COMMENT: >>>
+Requested by the78mole on 27.12.2026.
+<<<
+COMMENT: >>>
+[DE] Als Netzteil nutzen
+
+Aussage: Der Nutzer muss das Ladegerät als Netzteil nutzen können.
+
+Kommentar: Von the78mole am 27.12.2026 gewünscht.
+<<<
+
+[REQUIREMENT]
+MID: 5d7f11383cd3402f81d45465dfc6ef73
+UID: UR-003
+STATUS: Agreed
+STAGE: Base
+TITLE: Rust and Python
+STATEMENT: >>>
+The user must be able to use the library from Rust and from Python.
+<<<
+COMMENT: >>>
+Requested by the78mole on 27.12.2026: Rust or C++ with interfaces for Python. [Claude] Rust was chosen because the core of DenLab is written in it.
+<<<
+COMMENT: >>>
+[DE] Rust und Python
+
+Aussage: Der Nutzer muss die Bibliothek aus Rust und aus Python nutzen können.
+
+Kommentar: Von the78mole am 27.12.2026 gewünscht: Rust oder C++ mit Schnittstellen für Python. [Claude] Rust wurde gewählt, weil der Kern von DenLab darin geschrieben ist.
+<<<
+
+[REQUIREMENT]
+MID: eff40c69f7bf4644b0d0a812f511de0b
+UID: UR-004
+STATUS: Agreed
+STAGE: Base
+TITLE: Independent of DenLab
+STATEMENT: >>>
+The library must work without DenLab. DenLab must be able to use the charger through it, as a power supply or as a charger.
+<<<
+COMMENT: >>>
+Requested by the78mole on 27.12.2026.
+<<<
+COMMENT: >>>
+[DE] Unabhängig von DenLab
+
+Aussage: Die Bibliothek muss ohne DenLab funktionieren. DenLab muss das Ladegerät über sie nutzen können, als Netzteil oder als Ladegerät.
+
+Kommentar: Von the78mole am 27.12.2026 gewünscht.
+<<<
+
+[REQUIREMENT]
+MID: 3a6ced0ef955483a8ca112a9cdb25652
+UID: UR-005
+STATUS: Proposed
+STAGE: Base
+TITLE: No danger from wrong orders
+STATEMENT: >>>
+The library must prevent orders that can endanger people, batteries or connected devices, as far as it can recognise them.
+<<<
+RATIONALE: >>>
+A lithium battery charged with a wrong program can catch fire.
+<<<
+COMMENT: >>>
+[Claude] Proposed with the first version of the library.
+<<<
+COMMENT: >>>
+[DE] Keine Gefahr durch falsche Befehle
+
+Aussage: Die Bibliothek muss Befehle verhindern, die Menschen, Akkus oder angeschlossene Geräte gefährden können, soweit sie sie erkennen kann.
+
+Begründung: Ein Lithium-Akku, der mit einem falschen Programm geladen wird, kann in Brand geraten.
+
+Kommentar: [Claude] Mit der ersten Version der Bibliothek vorgeschlagen.
+<<<

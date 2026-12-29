@@ -1,0 +1,3 @@
+# maturin puts the library into a module below the package, which nobody
+# imports directly.
+icharger\.icharger

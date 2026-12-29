@@ -1,0 +1,23 @@
+# StrictDoc export and cache
+/output/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+
+# Rust, and the library that maturin puts next to the package
+/target/
+/python/*.so
+/python/*.pyd
+/python/THIRD-PARTY-LICENSES.txt
+
+# Test reports, coverage, packages and the GitHub Pages site
+/dist/
+/reports/
+/site/
+/site.tmp/
+.coverage
+.coverage.*

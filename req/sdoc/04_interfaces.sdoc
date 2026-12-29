@@ -1,0 +1,117 @@
+[DOCUMENT]
+MID: 8731e1f1aa284204964967c2a361bb1c
+TITLE: icharger: Interfaces
+UID: IC-SYS-API
+VERSION: @GIT_VERSION (Git branch: @GIT_BRANCH)
+DATE: @GIT_COMMIT_DATETIME
+PREFIX: API-
+OPTIONS:
+  ENABLE_MID: True
+  VIEW_STYLE: Table
+  NODE_IN_TOC: True
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @icharger
+
+[TEXT]
+MID: 3c563aaa5be14ba2835e65cd79ba1fa0
+STATEMENT: >>>
+This document describes how programs use the library.
+<<<
+COMMENT: >>>
+[DE] Dieses Dokument beschreibt, wie Programme die Bibliothek nutzen.
+<<<
+
+[REQUIREMENT]
+MID: 2c5e39e9e876428d90053aecf8ea70ce
+UID: API-001
+STATUS: Proposed
+STAGE: Base
+TITLE: Package for Python
+STATEMENT: >>>
+A package for Python must offer everything the library in Rust offers, with types for editors and type checkers.
+<<<
+COMMENT: >>>
+[Claude] Proposed with the first version of the library.
+<<<
+COMMENT: >>>
+[DE] Paket für Python
+
+Aussage: Ein Paket für Python muss alles anbieten, was die Bibliothek in Rust anbietet, mit Typen für Editoren und Typprüfer.
+
+Kommentar: [Claude] Mit der ersten Version der Bibliothek vorgeschlagen.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: UR-003
+
+[REQUIREMENT]
+MID: 4d555fc3c5564d9c8892c37f08dc37ec
+UID: API-002
+STATUS: Proposed
+STAGE: Base
+TITLE: Platforms
+STATEMENT: >>>
+The library must run on Linux (x86_64 and ARM64), Windows (x86_64) and macOS (Intel and Apple Silicon).
+<<<
+COMMENT: >>>
+[Claude] The platforms of DenLab.
+<<<
+COMMENT: >>>
+[DE] Plattformen
+
+Aussage: Die Bibliothek muss auf Linux (x86_64 und ARM64), Windows (x86_64) und macOS (Intel und Apple Silicon) laufen.
+
+Kommentar: [Claude] Die Plattformen von DenLab.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: UR-003
+- TYPE: Parent
+  VALUE: UR-004
+
+[REQUIREMENT]
+MID: 65b881ac474c4aedb7e2d5fb8a57e1a2
+UID: API-003
+STATUS: Proposed
+STAGE: Base
+TITLE: Simulated charger
+STATEMENT: >>>
+The library must contain a simulated charger that answers the same packets as a real one, for tests without hardware.
+<<<
+COMMENT: >>>
+[Claude] Proposed with the first version of the library.
+<<<
+COMMENT: >>>
+[DE] Simuliertes Ladegerät
+
+Aussage: Die Bibliothek muss ein simuliertes Ladegerät enthalten, das dieselben Pakete beantwortet wie ein echtes, für Tests ohne Hardware.
+
+Kommentar: [Claude] Mit der ersten Version der Bibliothek vorgeschlagen.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: UR-004
+
+[REQUIREMENT]
+MID: 334021f581cd40bf9b64649a7fa29b4d
+UID: API-004
+STATUS: Proposed
+STAGE: Base
+TITLE: Models
+STATEMENT: >>>
+The library must support the X12 and the X6.
+<<<
+COMMENT: >>>
+[Claude] The two models the78mole has. The device ID of the X6 is not known yet.
+<<<
+COMMENT: >>>
+[DE] Modelle
+
+Aussage: Die Bibliothek muss den X12 und den X6 unterstützen.
+
+Kommentar: [Claude] Die beiden Modelle, die the78mole hat. Die Gerätekennung des X6 ist noch nicht bekannt.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: UR-001

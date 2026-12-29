@@ -1,0 +1,178 @@
+[DOCUMENT]
+MID: 3dc8c9d320854236af40de804fc86eed
+TITLE: icharger: Protection
+UID: IC-SYS-SAF
+VERSION: @GIT_VERSION (Git branch: @GIT_BRANCH)
+DATE: @GIT_COMMIT_DATETIME
+PREFIX: SAF-
+OPTIONS:
+  ENABLE_MID: True
+  VIEW_STYLE: Table
+  NODE_IN_TOC: True
+
+[GRAMMAR]
+IMPORT_FROM_FILE: @icharger
+
+[TEXT]
+MID: f9999de06f1746a1affbf6fd0764a3d2
+STATEMENT: >>>
+This document describes how the library prevents dangerous orders. It does not replace the protection of the charger or supervision of a battery.
+<<<
+COMMENT: >>>
+[DE] Dieses Dokument beschreibt, wie die Bibliothek gefährliche Befehle verhindert. Sie ersetzt nicht den Schutz des Ladegeräts und nicht die Aufsicht über einen Akku.
+<<<
+
+[REQUIREMENT]
+MID: 535b51e5439f48ce8ef728ba45c31b04
+UID: SAF-001
+STATUS: Proposed
+STAGE: Base
+TITLE: Levels of access
+STATEMENT: >>>
+Whoever opens a charger must choose what the connection may do: only read, also select programs to read them, or also change, start and stop. In Python, the connection only reads unless something else is chosen.
+<<<
+COMMENT: >>>
+[Claude] Proposed with the first version of the library.
+<<<
+COMMENT: >>>
+[DE] Stufen des Zugriffs
+
+Aussage: Wer ein Ladegerät öffnet, muss wählen, was die Verbindung darf: nur lesen, auch Programme zum Lesen anwählen, oder auch ändern, starten und stoppen. In Python liest die Verbindung nur, wenn nichts anderes gewählt ist.
+
+Kommentar: [Claude] Mit der ersten Version der Bibliothek vorgeschlagen.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: UR-005
+
+[REQUIREMENT]
+MID: 50f0c4288be3478a98ab379fd9ea0792
+UID: SAF-002
+STATUS: Proposed
+STAGE: Base
+TITLE: Only the expected program
+STATEMENT: >>>
+The library must start a program only if it is made for the chemistry the caller names, and refuse one that is set to another number of cells than the caller names. It must not start a program for a power supply as charging or the other way round.
+<<<
+RATIONALE: >>>
+The charger uses the same order for both. Only the stored program decides what happens.
+<<<
+COMMENT: >>>
+[Claude] Proposed with the first version of the library.
+<<<
+COMMENT: >>>
+[DE] Nur das erwartete Programm
+
+Aussage: Die Bibliothek darf ein Programm nur starten, wenn es für die vom Aufrufer genannte Zellchemie gemacht ist, und muss eines ablehnen, das auf eine andere als die genannte Zellenzahl eingestellt ist. Sie darf ein Netzteilprogramm nicht als Laden starten und umgekehrt.
+
+Begründung: Das Ladegerät nutzt für beides denselben Befehl. Nur das gespeicherte Programm entscheidet, was passiert.
+
+Kommentar: [Claude] Mit der ersten Version der Bibliothek vorgeschlagen.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: UR-005
+
+[REQUIREMENT]
+MID: 605dbac8b96b40daa13d973a0d17bad6
+UID: SAF-003
+STATUS: Proposed
+STAGE: Base
+TITLE: Values within the ratings
+STATEMENT: >>>
+The library must refuse values outside the ratings of the model or outside the range of the chemistry. If it does not know the model, it must only read, until the caller names the model.
+<<<
+COMMENT: >>>
+[Claude] Proposed with the first version of the library.
+<<<
+COMMENT: >>>
+[DE] Werte innerhalb der Nenndaten
+
+Aussage: Die Bibliothek muss Werte außerhalb der Nenndaten des Modells oder außerhalb des Bereichs der Zellchemie ablehnen. Kennt sie das Modell nicht, darf sie nur lesen, bis der Aufrufer das Modell nennt.
+
+Kommentar: [Claude] Mit der ersten Version der Bibliothek vorgeschlagen.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: UR-005
+
+[REQUIREMENT]
+MID: 1d23d8aa3332427982de10945eb45fbe
+UID: SAF-004
+STATUS: Proposed
+STAGE: Base
+TITLE: No surprise at the output
+STATEMENT: >>>
+The library must start the power supply only if the stored program has exactly the voltage and current the caller names, and only if it does not switch the output on by itself after a power failure.
+<<<
+COMMENT: >>>
+[Claude] Proposed with the first version of the library.
+<<<
+COMMENT: >>>
+[DE] Keine Überraschung am Ausgang
+
+Aussage: Die Bibliothek darf das Netzteil nur starten, wenn das gespeicherte Programm genau die vom Aufrufer genannte Spannung und den genannten Strom hat und den Ausgang nach einem Stromausfall nicht von selbst einschaltet.
+
+Kommentar: [Claude] Mit der ersten Version der Bibliothek vorgeschlagen.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: UR-005
+- TYPE: Parent
+  VALUE: UR-002
+
+[REQUIREMENT]
+MID: 8ddc772d1efa48c99f1983d501aa7c94
+UID: SAF-005
+STATUS: Proposed
+STAGE: Base
+TITLE: Stop reliably
+STATEMENT: >>>
+A new connection must be able to stop a program that another one has started, even while the other one is still open. Stopping must succeed only if the charger reports that nothing runs any more. The documentation must say that the charger goes on without a connection.
+<<<
+RATIONALE: >>>
+No sign was found that the charger stops by itself when USB is lost.
+<<<
+COMMENT: >>>
+[Claude] Proposed with the first version of the library.
+<<<
+COMMENT: >>>
+[DE] Zuverlässig stoppen
+
+Aussage: Eine neue Verbindung muss ein Programm stoppen können, das eine andere gestartet hat, auch wenn die andere noch offen ist. Das Stoppen darf nur gelingen, wenn das Ladegerät meldet, dass nichts mehr läuft. Die Dokumentation muss sagen, dass das Ladegerät ohne Verbindung weiterläuft.
+
+Begründung: Es wurde kein Hinweis gefunden, dass das Ladegerät bei einem Abbruch von USB von selbst stoppt.
+
+Kommentar: [Claude] Mit der ersten Version der Bibliothek vorgeschlagen.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: UR-005
+
+[REQUIREMENT]
+MID: e60f1a1cfdab431eaf2a7437bebb45f7
+UID: SAF-006
+STATUS: Proposed
+STAGE: Base
+TITLE: One connection at a time
+STATEMENT: >>>
+The library must refuse to open a charger that another connection of this library uses, except for stopping it. If another program selects a different program in the charger while the library reads one, the library must report an error.
+<<<
+RATIONALE: >>>
+All programs on the computer share the selected program and get all answers. Without this, the library could check one program and start another.
+<<<
+COMMENT: >>>
+[Claude] Added after the review of the first version.
+<<<
+COMMENT: >>>
+[DE] Eine Verbindung zur Zeit
+
+Aussage: Die Bibliothek darf ein Ladegerät nicht öffnen, das eine andere Verbindung dieser Bibliothek benutzt, außer um es zu stoppen. Wählt ein anderes Programm im Ladegerät etwas anderes an, während die Bibliothek ein Ladeprogramm liest, muss sie einen Fehler melden.
+
+Begründung: Alle Programme auf dem Computer teilen sich das angewählte Ladeprogramm und bekommen alle Antworten. Ohne das könnte die Bibliothek ein Ladeprogramm prüfen und ein anderes starten.
+
+Kommentar: [Claude] Nach dem Review der ersten Version ergänzt.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: UR-005
