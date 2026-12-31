@@ -1,0 +1,14 @@
+# Settings of ClawDigger for this repository. They are only read from the target branch.
+# Lines with "#" are examples and have no effect. All settings: https://github.com/the78mole/ClawDiggerTunnelVision/blob/main/docs/installation.md#settings-in-a-repository
+
+# language: German            # of the reviews, by its English name. Default: English
+# effort: medium              # low, medium or high
+# clean_code:
+#   principles: [DRY, KISS]   # only these, or "enabled: false"
+# ignore: [docs/generated/**] # in addition to lock files and other generated files
+# batch: [outside]            # whose automatic reviews use the Batch API: cheaper, but hours later
+# after_push: true            # review the new part after every push
+# rules: []                   # additional rules: kicad, vhdl, embedded, freertos, arduino, automotive
+# approve:
+#   enabled: true             # approve pull requests by fixed rules. Read the guide first
+# enabled: false              # no reviews in this repository
