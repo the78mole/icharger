@@ -73,7 +73,7 @@ jobs:
           cargo fmt --all -- --check
           cargo clippy --workspace --locked --all-targets -- -D warnings
       - name: Tools for test report and coverage (Rust)
-        uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
+        uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2.91.12
         with:
           tool: cargo-llvm-cov,cargo-nextest
       - name: Rust tests
@@ -202,7 +202,7 @@ jobs:
       - name: Build
         uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
         with:
-          maturin-version: v1.17.1
+          maturin-version: v1.17.3
           target: ${{ matrix.build }}
           manylinux: "2_28"
           args: --release --locked --manifest-path python/Cargo.toml --out dist

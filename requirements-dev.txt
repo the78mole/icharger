@@ -1,5 +1,5 @@
 # Builds the Python package.
-maturin==1.17.1
+maturin==1.17.3
 # Tools for tests.
 pytest==9.2.0
 coverage==7.18.1
